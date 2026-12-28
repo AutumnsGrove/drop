@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/AutumnsGrove/drop/internal/update"
+	"github.com/AutumnsGrove/parcel/internal/update"
 )
 
 var now = time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)

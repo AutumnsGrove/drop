@@ -1,4 +1,4 @@
-// Command drop serves Drop. "serve" runs it, "healthcheck" asks a running one whether it is up
+// Command parcel serves Parcel. "serve" runs it, "healthcheck" asks a running one whether it is up
 // (a distroless image has no curl), "snapshot" copies the database before an update and "doctor"
 // checks the install.
 package main
@@ -17,12 +17,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/AutumnsGrove/drop/internal/config"
-	"github.com/AutumnsGrove/drop/internal/server"
-	"github.com/AutumnsGrove/drop/internal/store"
-	"github.com/AutumnsGrove/drop/internal/update"
-	"github.com/AutumnsGrove/drop/internal/version"
-	"github.com/AutumnsGrove/drop/internal/webui"
+	"github.com/AutumnsGrove/parcel/internal/config"
+	"github.com/AutumnsGrove/parcel/internal/server"
+	"github.com/AutumnsGrove/parcel/internal/store"
+	"github.com/AutumnsGrove/parcel/internal/update"
+	"github.com/AutumnsGrove/parcel/internal/version"
+	"github.com/AutumnsGrove/parcel/internal/webui"
 )
 
 func main() {
@@ -30,7 +30,7 @@ func main() {
 	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout)
 	stop()
 	if err != nil {
-		slog.Error("drop", "err", err)
+		slog.Error("parcel", "err", err)
 		os.Exit(1)
 	}
 }

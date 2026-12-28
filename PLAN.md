@@ -1,9 +1,9 @@
 # Plan
 
 ## Intake
-- Name: Drop
+- Name: Parcel
 - One sentence: Put a file on your own server and share it for a while.
-- Homelab doc: homelab/docs/drop.md
+- Homelab doc: homelab/docs/parcel.md
 - Port: 8904 (reserved 2026-12-28)
 - Backend: Go
 - Frontend: SvelteKit

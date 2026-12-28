@@ -20,9 +20,9 @@ type Config struct {
 }
 
 // DatabasePath is the one database file. The update watcher restores a snapshot over it.
-func (c Config) DatabasePath() string { return filepath.Join(c.DataDir, "drop.db") }
+func (c Config) DatabasePath() string { return filepath.Join(c.DataDir, "parcel.db") }
 
-// From reads DROP_* variables and refuses to listen anywhere but loopback.
+// From reads PARCEL_* variables and refuses to listen anywhere but loopback.
 func From(getenv func(string) string) (Config, error) {
 	or := func(key, fallback string) string {
 		if v := getenv(key); v != "" {
@@ -31,21 +31,21 @@ func From(getenv func(string) string) (Config, error) {
 		return fallback
 	}
 	c := Config{
-		Addr:      or("DROP_ADDR", "127.0.0.1:8904"),
-		DataDir:   or("DROP_DATA_DIR", "data"),
-		UpdateDir: or("DROP_UPDATE_DIR", "update-signal"),
+		Addr:      or("PARCEL_ADDR", "127.0.0.1:8904"),
+		DataDir:   or("PARCEL_DATA_DIR", "data"),
+		UpdateDir: or("PARCEL_UPDATE_DIR", "update-signal"),
 	}
 	host, _, err := net.SplitHostPort(c.Addr)
 	if ip := net.ParseIP(host); err != nil || (host != "localhost" && (ip == nil || !ip.IsLoopback())) {
-		return Config{}, fmt.Errorf("DROP_ADDR %q must be a loopback address: tailscale serve is the way in", c.Addr)
+		return Config{}, fmt.Errorf("PARCEL_ADDR %q must be a loopback address: tailscale serve is the way in", c.Addr)
 	}
-	for _, h := range list(getenv("DROP_ALLOWED_HOSTS")) {
+	for _, h := range list(getenv("PARCEL_ALLOWED_HOSTS")) {
 		c.AllowedHosts = append(c.AllowedHosts, strings.ToLower(h))
 	}
-	for _, o := range list(getenv("DROP_FRAME_ORIGINS")) {
+	for _, o := range list(getenv("PARCEL_FRAME_ORIGINS")) {
 		// An origin goes into a response header, so only a plain https origin is accepted.
 		if !strings.HasPrefix(o, "https://") || strings.ContainsAny(o[len("https://"):], "/;, '\"*") {
-			return Config{}, fmt.Errorf("DROP_FRAME_ORIGINS: %q is not an https origin", o)
+			return Config{}, fmt.Errorf("PARCEL_FRAME_ORIGINS: %q is not an https origin", o)
 		}
 		c.FrameOrigins = append(c.FrameOrigins, o)
 	}
