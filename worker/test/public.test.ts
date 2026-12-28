@@ -172,6 +172,17 @@ test('the right password sets a cookie and opens the page and file; the wrong on
 	const otherPair = otherRight.headers.get('Set-Cookie')!.split(';')[0];
 	expect(otherPair).not.toBe(pair);
 	expect((await get(`/d/${ID}/file`, { Cookie: otherPair })).status).toBe(302);
+	// Over plain http (local development) the cookie stays usable, so it drops Secure.
+	await seed(ID, { password: { salt, hash, iterations: 1000 } });
+	const local = await call(
+		new Request(`http://127.0.0.1/d/${ID}`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			body: 'password=correct+horse'
+		})
+	);
+	expect(local.status).toBe(303);
+	expect(local.headers.get('Set-Cookie')).not.toContain('Secure');
 	// Changing the password invalidates the old cookie.
 	const changed = await derivePassword('new secret', salt, 1000);
 	expect(

@@ -82,14 +82,16 @@ export async function handlePublic(request: Request, env: Env, ctx: ExecutionCon
 		}
 		const now = Math.floor(Date.now() / 1000);
 		const maxAge = meta.expires === null ? MAX_COOKIE_AGE : Math.min(MAX_COOKIE_AGE, Math.max(0, meta.expires - now));
-		const cookie = [
+		// Secure only on https: the deployed Worker is always https, while `wrangler dev --local`
+		// is plain http on loopback and WebKit will not keep a Secure cookie there.
+		const parts = [
 			`${COOKIE}=${await cookieValue(env.SHARED_SECRET, id, meta.password)}`,
 			`Path=/d/${id}`,
-			'HttpOnly',
-			'Secure',
-			'SameSite=Lax',
-			`Max-Age=${maxAge}`
-		].join('; ');
+			'HttpOnly'
+		];
+		if (new URL(request.url).protocol === 'https:') parts.push('Secure');
+		parts.push('SameSite=Lax', `Max-Age=${maxAge}`);
+		const cookie = parts.join('; ');
 		return new Response(null, {
 			status: 303,
 			headers: { Location: `/d/${id}`, 'Set-Cookie': cookie, 'Cache-Control': 'no-store' }
