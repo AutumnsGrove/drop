@@ -2,7 +2,7 @@
   - id: parcel
     name: Parcel
     section: everyday
-    icon: upload
+    icon: "http://localhost:8904/icon-192.png"
     description: share files from your own server
     url: https://<box>.<tailnet>.ts.net:8904
     probes:
