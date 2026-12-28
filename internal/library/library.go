@@ -1,0 +1,470 @@
+// Package library keeps uploaded files: the bytes on disk and the records in the database.
+//
+// A file is stored at data/files/<id>, where the id is 128 random bits (D13); the name the person gave
+// it lives only in the record. An upload is streamed to data/files/.incoming, synced, linked into place
+// without overwriting, and only then recorded. Deletion drops the record first and the bytes second,
+// so a crash in between leaves an orphan that CleanOrphans removes at the next start, never a ghost
+// record.
+package library
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base32"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/AutumnsGrove/parcel/internal/store"
+)
+
+const (
+	// MaxFileBytes is the per-file cap (D9).
+	MaxFileBytes int64 = 2 << 30
+	// TotalBytes is the cap on all files together (D9).
+	TotalBytes int64 = 35 << 30
+	// MaxNameBytes is the longest display name kept, in bytes.
+	MaxNameBytes = 255
+)
+
+// Errors the HTTP layer turns into status codes.
+var (
+	ErrTooLarge    = errors.New("the file is larger than the limit")
+	ErrFull        = errors.New("there is no room left")
+	ErrInvalidName = errors.New("the file name is not usable")
+	ErrInvalidKeep = errors.New("the keep choice is not one of 1, 7, 30 or keep")
+	ErrNotFound    = errors.New("no such file")
+)
+
+// Keep is how long a file stays: one day, a week, a month or until deleted.
+type Keep string
+
+const (
+	// KeepDay keeps a file for one day.
+	KeepDay Keep = "1"
+	// KeepWeek keeps a file for seven days.
+	KeepWeek Keep = "7"
+	// KeepMonth keeps a file for thirty days.
+	KeepMonth Keep = "30"
+	// KeepForever keeps a file until it is deleted.
+	KeepForever Keep = "keep"
+	// DefaultKeep is what a new upload gets when it does not pick (D7).
+	DefaultKeep = KeepWeek
+)
+
+// Valid reports whether k is one of the four choices.
+func (k Keep) Valid() bool {
+	switch k {
+	case KeepDay, KeepWeek, KeepMonth, KeepForever:
+		return true
+	}
+	return false
+}
+
+// Expiry is the Unix second the file expires at, or nil for KeepForever.
+func (k Keep) Expiry(now time.Time) *int64 {
+	var days int
+	switch k {
+	case KeepDay:
+		days = 1
+	case KeepWeek:
+		days = 7
+	case KeepMonth:
+		days = 30
+	default:
+		return nil
+	}
+	at := now.Add(time.Duration(days) * 24 * time.Hour).Unix()
+	return &at
+}
+
+// ParseKeep reads one of "1", "7", "30" or "keep".
+func ParseKeep(s string) (Keep, error) {
+	k := Keep(s)
+	if !k.Valid() {
+		return "", ErrInvalidKeep
+	}
+	return k, nil
+}
+
+// CleanName turns a client-supplied file name into something safe to show and keep. It drops any
+// directory part (both slash styles), trims surrounding spaces and refuses names that are empty, a
+// dot, contain control characters, are not UTF-8, or are too long.
+func CleanName(raw string) (string, error) {
+	if !utf8.ValidString(raw) {
+		return "", ErrInvalidName
+	}
+	if i := strings.LastIndexAny(raw, `/\`); i >= 0 {
+		raw = raw[i+1:]
+	}
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == "." || raw == ".." || len(raw) > MaxNameBytes {
+		return "", ErrInvalidName
+	}
+	for _, r := range raw {
+		if r < 0x20 || r == 0x7f {
+			return "", ErrInvalidName
+		}
+	}
+	return raw, nil
+}
+
+// File is one file's record, as the API and the screen see it.
+type File struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Size      int64  `json:"size"`
+	AddedAt   int64  `json:"addedAt"`
+	ExpiresAt *int64 `json:"expiresAt"`
+}
+
+// Library is the files directory plus the store.
+type Library struct {
+	store    *store.Store
+	files    string
+	incoming string
+	maxFile  int64
+	total    int64
+	now      func() time.Time
+	newID    func() (string, error)
+}
+
+// Option changes a Library at construction, for tests.
+type Option func(*Library)
+
+// WithClock replaces the wall clock.
+func WithClock(now func() time.Time) Option { return func(l *Library) { l.now = now } }
+
+// WithIDs replaces the id generator.
+func WithIDs(newID func() (string, error)) Option { return func(l *Library) { l.newID = newID } }
+
+// WithLimits replaces the two byte caps.
+func WithLimits(maxFile, total int64) Option {
+	return func(l *Library) { l.maxFile, l.total = maxFile, total }
+}
+
+// New makes the files directories under dataDir and returns the library.
+func New(st *store.Store, dataDir string, opts ...Option) (*Library, error) {
+	l := &Library{
+		store:    st,
+		files:    filepath.Join(dataDir, "files"),
+		incoming: filepath.Join(dataDir, "files", ".incoming"),
+		maxFile:  MaxFileBytes,
+		total:    TotalBytes,
+		now:      time.Now,
+		newID:    randomID,
+	}
+	for _, o := range opts {
+		o(l)
+	}
+	for _, d := range []string{l.files, l.incoming} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			return nil, fmt.Errorf("make files directory: %w", err)
+		}
+	}
+	return l, nil
+}
+
+func randomID() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", fmt.Errorf("read random bytes: %w", err)
+	}
+	return strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b[:])), nil
+}
+
+// List returns the unexpired files, newest first. It is never nil, so it marshals as [].
+func (l *Library) List(ctx context.Context) ([]File, error) {
+	rows, err := l.store.ListFiles(ctx, l.now().Unix())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]File, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, file(r))
+	}
+	return out, nil
+}
+
+// Upload streams r into a staged file and publishes it under name, kept as keep asks (empty means
+// the stored default). Over the per-file cap it stops mid-stream with ErrTooLarge; over the total
+// cap it refuses at the last step with ErrFull. Nothing is recorded or left on disk on any error.
+func (l *Library) Upload(ctx context.Context, rawName string, keep Keep, r io.Reader) (File, error) {
+	name, err := CleanName(rawName)
+	if err != nil {
+		return File{}, err
+	}
+	if keep == "" {
+		if keep, err = l.DefaultKeep(ctx); err != nil {
+			return File{}, err
+		}
+	} else if !keep.Valid() {
+		return File{}, ErrInvalidKeep
+	}
+	// A cheap refusal when the meter is already full; the writer transaction enforces it for real (D14).
+	used, err := l.store.UsedBytes(ctx)
+	if err != nil {
+		return File{}, err
+	}
+	if used >= l.total {
+		return File{}, ErrFull
+	}
+	staged, size, err := l.stage(ctx, r)
+	if err != nil {
+		return File{}, err
+	}
+	return l.publish(ctx, staged, name, size, keep)
+}
+
+func (l *Library) stage(ctx context.Context, r io.Reader) (path string, size int64, err error) {
+	f, err := os.CreateTemp(l.incoming, "upload-*.part")
+	if err != nil {
+		return "", 0, fmt.Errorf("stage upload: %w", err)
+	}
+	path = f.Name()
+	discard := func() {
+		_ = f.Close()
+		_ = os.Remove(path)
+	}
+	n, err := io.Copy(f, &ctxReader{ctx: ctx, r: io.LimitReader(r, l.maxFile+1)})
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		discard()
+		return "", 0, fmt.Errorf("receive upload: %w", err)
+	}
+	if n > l.maxFile {
+		discard()
+		return "", 0, ErrTooLarge
+	}
+	if err := f.Sync(); err != nil {
+		discard()
+		return "", 0, fmt.Errorf("sync upload: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(path)
+		return "", 0, fmt.Errorf("close upload: %w", err)
+	}
+	return path, n, nil
+}
+
+func (l *Library) publish(ctx context.Context, staged, name string, size int64, keep Keep) (File, error) {
+	id, err := l.newID()
+	if err != nil {
+		_ = os.Remove(staged)
+		return File{}, err
+	}
+	final := l.path(id)
+	// A hard link never replaces an existing file, so a repeated id fails instead of clobbering.
+	if err := os.Link(staged, final); err != nil {
+		_ = os.Remove(staged)
+		return File{}, fmt.Errorf("place upload: %w", err)
+	}
+	_ = os.Remove(staged)
+	now := l.now()
+	rec := File{ID: id, Name: name, Size: size, AddedAt: now.Unix(), ExpiresAt: keep.Expiry(now)}
+	if err := l.store.AddFile(ctx, storeRow(rec), l.total); err != nil {
+		_ = os.Remove(final)
+		if errors.Is(err, store.ErrCap) {
+			return File{}, ErrFull
+		}
+		return File{}, fmt.Errorf("record upload: %w", err)
+	}
+	return rec, nil
+}
+
+// Open returns an unexpired file's record and an open handle; the caller closes it. A record whose
+// bytes have gone is dropped and reported as ErrNotFound.
+func (l *Library) Open(ctx context.Context, id string) (File, *os.File, error) {
+	row, err := l.store.GetFile(ctx, id, l.now().Unix())
+	if errors.Is(err, store.ErrNotFound) {
+		return File{}, nil, ErrNotFound
+	}
+	if err != nil {
+		return File{}, nil, err
+	}
+	f, err := os.Open(l.path(row.ID))
+	if errors.Is(err, fs.ErrNotExist) {
+		_ = l.store.DeleteFile(ctx, row.ID)
+		return File{}, nil, ErrNotFound
+	}
+	if err != nil {
+		return File{}, nil, fmt.Errorf("open file: %w", err)
+	}
+	return file(row), f, nil
+}
+
+// Delete removes a file's record and then its bytes. A record that is already gone is ErrNotFound.
+func (l *Library) Delete(ctx context.Context, id string) error {
+	err := l.store.DeleteFile(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(l.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove file: %w", err)
+	}
+	return nil
+}
+
+// SetKeep changes how long a file is kept, counting from now (D15). An expired file is ErrNotFound.
+func (l *Library) SetKeep(ctx context.Context, id string, keep Keep) (File, error) {
+	if !keep.Valid() {
+		return File{}, ErrInvalidKeep
+	}
+	now := l.now()
+	row, err := l.store.GetFile(ctx, id, now.Unix())
+	if errors.Is(err, store.ErrNotFound) {
+		return File{}, ErrNotFound
+	}
+	if err != nil {
+		return File{}, err
+	}
+	at := keep.Expiry(now)
+	if err := l.store.SetExpiry(ctx, row.ID, at); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return File{}, ErrNotFound
+		}
+		return File{}, err
+	}
+	row.ExpiresAt = at
+	return file(row), nil
+}
+
+// Used is the sum of every record's size: space is not free until a file is swept.
+func (l *Library) Used(ctx context.Context) (int64, error) { return l.store.UsedBytes(ctx) }
+
+const settingDefaultKeep = "default_keep"
+
+// DefaultKeep is the keep choice new uploads get when they do not pick. A missing or unreadable
+// setting falls back to KeepWeek rather than breaking uploads.
+func (l *Library) DefaultKeep(ctx context.Context) (Keep, error) {
+	v, ok, err := l.store.Setting(ctx, settingDefaultKeep)
+	if err != nil {
+		return "", err
+	}
+	if !ok || !Keep(v).Valid() {
+		return DefaultKeep, nil
+	}
+	return Keep(v), nil
+}
+
+// SetDefaultKeep stores the keep choice new uploads get.
+func (l *Library) SetDefaultKeep(ctx context.Context, keep Keep) error {
+	if !keep.Valid() {
+		return ErrInvalidKeep
+	}
+	return l.store.SetSetting(ctx, settingDefaultKeep, string(keep))
+}
+
+// Sweep deletes files whose time is up: the record first, then the bytes, so a crash between the
+// two leaves an orphan rather than a ghost record. It returns how many were removed.
+func (l *Library) Sweep(ctx context.Context) (int, error) {
+	ids, err := l.store.ExpiredFileIDs(ctx, l.now().Unix())
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	var firstErr error
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return removed, err
+		}
+		if err := l.store.DeleteFile(ctx, id); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				continue
+			}
+			firstErr = errors.Join(firstErr, err)
+			continue
+		}
+		if err := os.Remove(l.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			firstErr = errors.Join(firstErr, fmt.Errorf("remove %s: %w", id, err))
+		}
+		removed++
+	}
+	return removed, firstErr
+}
+
+// CleanOrphans removes leftover staged uploads and any file on disk with no record. It runs once at
+// start, before anything is uploading.
+func (l *Library) CleanOrphans(ctx context.Context) error {
+	known, err := l.store.FileIDs(ctx)
+	if err != nil {
+		return err
+	}
+	staged, err := os.ReadDir(l.incoming)
+	if err != nil {
+		return fmt.Errorf("read staging directory: %w", err)
+	}
+	for _, e := range staged {
+		if !e.IsDir() {
+			_ = os.Remove(filepath.Join(l.incoming, e.Name()))
+		}
+	}
+	entries, err := os.ReadDir(l.files)
+	if err != nil {
+		return fmt.Errorf("read files directory: %w", err)
+	}
+	for _, e := range entries {
+		if e.IsDir() || known[e.Name()] {
+			continue
+		}
+		if err := os.Remove(filepath.Join(l.files, e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove orphan %s: %w", e.Name(), err)
+		}
+	}
+	return nil
+}
+
+// Run sweeps every interval until ctx is done. Start it in a goroutine.
+func (l *Library) Run(ctx context.Context, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			n, err := l.Sweep(ctx)
+			if err != nil {
+				slog.Error("sweep files", "err", err)
+			}
+			if n > 0 {
+				slog.Info("expired files removed", "count", n)
+			}
+		}
+	}
+}
+
+func (l *Library) path(id string) string { return filepath.Join(l.files, id) }
+
+func file(r store.File) File {
+	return File{ID: r.ID, Name: r.Name, Size: r.Size, AddedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt}
+}
+
+func storeRow(f File) store.File {
+	return store.File{ID: f.ID, Name: f.Name, Size: f.Size, CreatedAt: f.AddedAt, ExpiresAt: f.ExpiresAt}
+}
+
+// ctxReader stops a copy when the request is cancelled.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c *ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}
