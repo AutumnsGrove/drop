@@ -76,6 +76,19 @@ func TestFilesHappyRoute(t *testing.T) {
 	}
 }
 
+func TestListTieOrderIsNewestFirst(t *testing.T) {
+	s := open(t)
+	for _, id := range []string{"a", "b", "c"} {
+		if err := s.AddFile(t.Context(), store.File{ID: id, Name: id, Size: 1, CreatedAt: 50}, 1000); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := s.ListFiles(t.Context(), 10)
+	if err != nil || len(list) != 3 || list[0].ID != "c" || list[2].ID != "a" {
+		t.Fatalf("tie order %+v %v", list, err)
+	}
+}
+
 func TestFilesBadAndSadRoutes(t *testing.T) {
 	s := open(t)
 	ctx := t.Context()

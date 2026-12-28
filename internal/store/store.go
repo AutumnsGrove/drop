@@ -153,10 +153,11 @@ func (s *Store) AddFile(ctx context.Context, f File, capBytes int64) error {
 	return nil
 }
 
-// ListFiles returns the unexpired files, newest first.
+// ListFiles returns the unexpired files, newest first. Times are whole seconds, so uploads in the same
+// second fall back to insertion order (rowid), which keeps the newest of them on top.
 func (s *Store) ListFiles(ctx context.Context, now int64) ([]File, error) {
 	return s.files(ctx, `SELECT id, name, size, created_at, expires_at FROM files
-		WHERE expires_at IS NULL OR expires_at > ? ORDER BY created_at DESC, id`, now)
+		WHERE expires_at IS NULL OR expires_at > ? ORDER BY created_at DESC, rowid DESC`, now)
 }
 
 // ExpiredFileIDs names the files whose time is up.
