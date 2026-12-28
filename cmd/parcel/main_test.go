@@ -156,3 +156,78 @@ func waitFor(t *testing.T, ok func() bool) {
 		time.Sleep(2 * time.Millisecond)
 	}
 }
+
+func TestSnapshotOutVerifyAndBackupHeartbeat(t *testing.T) {
+	dir := t.TempDir()
+	data := filepath.Join(dir, "data")
+	signal := filepath.Join(dir, "signal")
+	getenv := env(map[string]string{
+		"PARCEL_DATA_DIR":   data,
+		"PARCEL_UPDATE_DIR": signal,
+	})
+	var out bytes.Buffer
+	if err := run(t.Context(), []string{"snapshot", "-out", "backups/nightly.db"}, getenv, &out); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "backups", "nightly.db")); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "snapshot ok: backups/nightly.db (0 file(s), 0 share(s))") {
+		t.Fatalf("snapshot said %q", out.String())
+	}
+	if err := run(t.Context(), []string{"snapshot"}, getenv, &out); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "backups", "pre-update.db")); err != nil {
+		t.Fatal(err)
+	}
+	// -out cannot leave the data directory.
+	for _, bad := range []string{"../escape.db", "/tmp/escape.db", ".", "backups/../../escape.db"} {
+		if err := run(t.Context(), []string{"snapshot", "-out", bad}, getenv, &out); err == nil {
+			t.Errorf("snapshot -out %q was accepted", bad)
+		}
+	}
+	// verify prints the counts and refuses a missing or corrupt file.
+	out.Reset()
+	if err := run(t.Context(), []string{"verify", filepath.Join(data, "backups", "nightly.db")}, getenv, &out); err != nil || strings.TrimSpace(out.String()) != "ok: 0 file(s), 0 share(s)" {
+		t.Fatalf("verify: %v %q", err, out.String())
+	}
+	if err := run(t.Context(), []string{"verify"}, getenv, &out); err == nil {
+		t.Fatal("verify with no path was accepted")
+	}
+	if err := run(t.Context(), []string{"verify", filepath.Join(data, "missing.db")}, getenv, &out); err == nil {
+		t.Fatal("verify of a missing file passed")
+	}
+
+	// Doctor: with the watcher alive, a missing backup heartbeat is a warning, a fresh one is ok,
+	// a stale or unreadable one is a failure.
+	writeBeat := func(path string, raw string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeBeat(filepath.Join(signal, "heartbeat"), time.Now().UTC().Format(time.RFC3339)+"\n")
+	out.Reset()
+	if err := run(t.Context(), []string{"doctor"}, getenv, &out); err != nil || !strings.Contains(out.String(), "warn backup heartbeat: none yet") {
+		t.Fatalf("missing backup heartbeat: %v\n%s", err, out.String())
+	}
+	writeBeat(filepath.Join(data, "backups", "heartbeat"), time.Now().UTC().Format(time.RFC3339)+"\n")
+	out.Reset()
+	if err := run(t.Context(), []string{"doctor"}, getenv, &out); err != nil || !strings.Contains(out.String(), "ok   backup heartbeat (last backup") {
+		t.Fatalf("fresh backup heartbeat: %v\n%s", err, out.String())
+	}
+	writeBeat(filepath.Join(data, "backups", "heartbeat"), time.Now().Add(-72*time.Hour).UTC().Format(time.RFC3339)+"\n")
+	out.Reset()
+	if err := run(t.Context(), []string{"doctor"}, getenv, &out); err == nil || !strings.Contains(out.String(), "FAIL backup heartbeat") {
+		t.Fatalf("stale backup heartbeat: %v\n%s", err, out.String())
+	}
+	writeBeat(filepath.Join(data, "backups", "heartbeat"), "not a timestamp\n")
+	out.Reset()
+	if err := run(t.Context(), []string{"doctor"}, getenv, &out); err == nil || !strings.Contains(out.String(), "FAIL backup heartbeat") {
+		t.Fatalf("garbage backup heartbeat: %v\n%s", err, out.String())
+	}
+}
