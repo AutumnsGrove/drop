@@ -16,7 +16,7 @@ features are not built yet: see [PLAN.md](PLAN.md).
 | `PARCEL_DATA_DIR` | `data` | database and snapshots |
 | `PARCEL_UPDATE_DIR` | `update-signal` | the update handshake |
 | `PARCEL_ALLOWED_HOSTS` | none | names accepted besides loopback |
-| `PARCEL_FRAME_ORIGINS` | none | who may frame it, such as the desktop |
+| `PARCEL_FRAME_ORIGINS` | none | who may frame it, such as Atrium |
 
 ## Layout
 | Path | What |
