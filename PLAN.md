@@ -8,8 +8,8 @@
 - Backend: Go
 - Frontend: SvelteKit
 - Data: uploaded files and their records in data/; expired files are meant to go
-- Backup: none yet, because there is nothing to lose. Slice 5, built after the first version and before
-  any real file lands on the box; a bucket of its own (house sheet 8.5)
+- Backup: nightly to its own R2 bucket `parcel-backups` (snapshot + live files mirror, 30 snapshots,
+  rclone remote `r2parcel`); built 2026-12-28 (slice 5, house sheet 8.5)
 - Exposure: loopback + tailscale serve; share links are served by a Cloudflare Worker, never by this box
 - Identity lock: Host + Origin, revisited before real data on 2026-12-28 and kept (D10)
 - Outbound calls: none yet; later the share Worker
@@ -44,7 +44,7 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 | 2 Update handshake and image publishing | written, not yet run on the box |
 | 3 Data layer | empty database, snapshot and doctor |
 | 4 Meridian and homelab | snippets and doc written, not installed |
-| 5 Backups | after the first version, before real data |
+| 5 Backups | done, `docs/BACKUP.md`; box drill with the deploy |
 | Mockups | done, `mockups/` |
 | 6a Files and their records | done |
 | 6b The files API | done |
@@ -60,7 +60,11 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 - 6d Share links: a Cloudflare Worker (`worker/`) with its own R2 bucket, signed uploads and deletes,
   the three link pages, an optional PBKDF2 password, expiry enforced by the Worker, the share section
   and Shared chip on the screen, and the sharing frames as browser states.
+- 5 Backups: `deploy/backup/` (script, service, timer, 89-check test), `parcel snapshot -out` and
+  `parcel verify`, the doctor heartbeat, the `parcel-backups` bucket and `r2parcel` remote, and a
+  restore drill from R2 into an empty directory.
 
 ## Open
 - A share link is unlisted, not private. Say so where it is made, and expire the R2 copy too.
-- Slice 5 needs its own R2 bucket and token, made by Autumn when the backup slice starts.
+- Slice 5's bucket and scoped token exist and the drill passed from the Mac; the real box drill happens
+  with the box deploy.

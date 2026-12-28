@@ -6,10 +6,10 @@ EMBED       := internal/webui/dist
 VERSION     ?= r$(shell git rev-list --count HEAD).$(shell git rev-parse --short HEAD)
 LDFLAGS     := -s -w -X github.com/AutumnsGrove/parcel/internal/version.Version=$(VERSION)
 
-.PHONY: check check-fast fmt fmt-check vet lint test coverage vuln web web-check worker-deps worker-check e2e guard watcher-test build docker clean
+.PHONY: check check-fast fmt fmt-check vet lint test coverage vuln web web-check worker-deps worker-check e2e guard watcher-test backup-test build docker clean
 
 check: check-fast lint coverage vuln worker-check build e2e ## everything CI requires
-check-fast: fmt-check vet test web-check guard watcher-test
+check-fast: fmt-check vet test web-check guard watcher-test backup-test
 
 fmt:
 	$(GOFUMPT) -w cmd internal
@@ -58,6 +58,9 @@ guard:
 
 watcher-test:
 	bash deploy/watcher/test.sh
+
+backup-test:
+	bash deploy/backup/test.sh
 
 build: web
 	CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "$(LDFLAGS)" -o bin/parcel ./cmd/parcel
