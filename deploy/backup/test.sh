@@ -41,10 +41,10 @@ setup() {
 	export PARCEL_DIR="$INST" PARCEL_DATA_DIR="$DATA"
 	export PARCEL_BACKUP_REMOTE="r2test:parcel-backups"
 	unset PARCEL_BACKUP_KEEP PARCEL_SERVICE
-	unset FAKE_SNAPSHOT_FAIL FAKE_SNAPSHOT_EMPTY FAKE_VERIFY_FAIL FAKE_VERIFY_OUTPUT
+	unset FAKE_SNAPSHOT_FAIL FAKE_SNAPSHOT_EMPTY FAKE_VERIFY_FAIL FAKE_VERIFY_OUTPUT FAKE_VERIFY_IDS
 	unset FAKE_RCLONE_FAIL_UPLOAD FAKE_RCLONE_FAIL_FILECOPY FAKE_RCLONE_FAIL_LSF
 	unset FAKE_RCLONE_FAIL_DBLSF FAKE_RCLONE_CORRUPT_READBACK FAKE_RCLONE_NO_REMOTE
-	unset FAKE_RCLONE_SKIP_FILE FAKE_RCLONE_FAIL_DELETE FAKE_REMOTES
+	unset FAKE_RCLONE_SKIP_FILE FAKE_RCLONE_FAIL_DELETE FAKE_REMOTES FAKE_RCLONE_DELETE_DURING_COPY
 
 	cat >"$SB/bin/timeout" <<'T'
 #!/usr/bin/env bash
@@ -59,6 +59,11 @@ case "$*" in
 	[ "${FAKE_SNAPSHOT_FAIL:-0}" = 1 ] && { echo "database is locked" >&2; exit 1; }
 	[ "${FAKE_SNAPSHOT_EMPTY:-0}" = 1 ] && exit 0
 	printf 'SQLITE-SNAPSHOT-BYTES' >"$PARCEL_DATA_DIR/backups/nightly.db"
+	exit 0 ;;
+*" /parcel verify -ids /data/backups/nightly.db"*)
+	[ "${FAKE_VERIFY_FAIL:-0}" = 1 ] && { echo 'FAIL integrity check: corrupt' >&2; exit 1; }
+	[ -s "$PARCEL_DATA_DIR/backups/nightly.db" ] || { echo "missing snapshot" >&2; exit 1; }
+	if [ "${FAKE_VERIFY_IDS+set}" = set ]; then printf '%s\n' "$FAKE_VERIFY_IDS"; else printf 'aaaa\nbbbb\n'; fi
 	exit 0 ;;
 *" /parcel verify /data/backups/nightly.db"*)
 	[ "${FAKE_VERIFY_FAIL:-0}" = 1 ] && { echo 'FAIL integrity check: corrupt' >&2; exit 1; }
@@ -85,6 +90,7 @@ copy)
 	dst="${args[${#args[@]}-1]}"
 	case "$src" in *:*) echo "rclone copy must only push a local folder" >&2; exit 2 ;; esac
 	[ "${FAKE_RCLONE_FAIL_FILECOPY:-0}" = 1 ] && { echo "network is unreachable" >&2; exit 1; }
+	[ -n "${FAKE_RCLONE_DELETE_DURING_COPY:-}" ] && rm -f "$PARCEL_DATA_DIR/files/$FAKE_RCLONE_DELETE_DURING_COPY"
 	p="$(local_path "$dst")"
 	mkdir -p "$p"
 	for f in "$src"/*; do
@@ -157,12 +163,13 @@ run_backup
 out="$(cat "$SB/out.log")"
 check "success: exit 0" test "$RC" -eq 0
 check "success: one summary line" test "$(printf '%s\n' "$out" | grep -c 'backup ok')" -eq 1
-check "success: the summary names the counts" bash -c 'grep -q "2 file record(s), 2 live file(s)" <<<"$1"' _ "$out"
+check "success: the summary names the counts" bash -c 'grep -q "2 file record(s), 2 file(s) in the snapshot" <<<"$1"' _ "$out"
 check "success: the snapshot uses -out backups/nightly.db" grep -q 'parcel snapshot -out backups/nightly.db' "$SB/calls.log"
 check "success: verify runs after the snapshot" bash -c '[ "$1" -lt "$2" ]' _ "$(line 'parcel snapshot')" "$(line 'parcel verify')"
-check "success: files upload before the snapshot upload" bash -c '[ "$1" -lt "$2" ]' _ "$(line 'rclone copy --exclude')" "$(line 'rclone copyto')"
-check "success: the file copy excludes .incoming" grep -q "rclone copy --exclude .incoming/\*\*" "$SB/calls.log"
-check "success: the staged upload was not copied" test ! -e "$(remote_file 'parcel-backups/files/upload-1.part')"
+check "success: files upload before the snapshot upload" bash -c '[ "$1" -lt "$2" ]' _ "$(line 'rclone copy')" "$(line 'rclone copyto')"
+check "success: the file copy uploads from the staged snapshot ids" grep -q "rclone copy .*\.stage\." "$SB/calls.log"
+check "success: the staged .incoming part was never copied" test ! -e "$(remote_file 'parcel-backups/files/upload-1.part')"
+check "success: the snapshot ids were listed before the copy" bash -c '[ "$1" -lt "$2" ]' _ "$(line 'verify -ids')" "$(line 'rclone copy')"
 check "success: live files arrived" bash -c "test -f '$(remote_file parcel-backups/files/aaaa)' && test -f '$(remote_file parcel-backups/files/bbbb)'"
 check "success: the snapshot landed under today's date" test -f "$(remote_file "parcel-backups/db/parcel-$STAMP.db")"
 check "success: the snapshot was read back" grep -q "copyto r2test:parcel-backups/db/parcel-$STAMP.db" "$SB/calls.log"
@@ -221,6 +228,7 @@ teardown
 setup
 rm -f "$DATA/files/aaaa" "$DATA/files/bbbb"
 export FAKE_VERIFY_OUTPUT='ok: 0 file(s), 0 share(s)'
+export FAKE_VERIFY_IDS=""
 mkdir -p "$REMOTE_ROOT/parcel-backups/files"
 printf 'gone' >"$REMOTE_ROOT/parcel-backups/files/old-id"
 run_backup
@@ -299,8 +307,30 @@ export FAKE_VERIFY_OUTPUT='ok: 2 file(s), 0 share(s)'
 rm -f "$DATA/files/aaaa" "$DATA/files/bbbb"
 run_backup
 check "db names files but files empty: fails" test "$RC" -ne 0
-check "db names files but files empty: says broken" grep -q 'refusing to back up a broken data directory' "$SB/out.log"
+check "db names files but files empty: says inconsistent" grep -q 'refusing to back up an inconsistent data directory' "$SB/out.log"
+check "db names files but files empty: retried three snapshots" test "$(grep -c 'verify -ids' "$SB/calls.log")" -eq 3
 check "db names files but files empty: nothing uploads" not_contains "$SB/calls.log" 'rclone copy'
+teardown
+
+setup
+export FAKE_VERIFY_IDS='aaaa'
+run_backup
+check "verify id count mismatch: fails" test "$RC" -ne 0
+check "verify id count mismatch: says inconsistent snapshot" grep -q 'refusing to back up an inconsistent snapshot' "$SB/out.log"
+check "verify id count mismatch: nothing uploads" not_contains "$SB/calls.log" 'rclone copy'
+teardown
+
+# ---- the snapshot's ids are the mirror, even when a file is deleted mid-run
+setup
+printf 'new file not in the snapshot' >"$DATA/files/cccc"
+export FAKE_RCLONE_DELETE_DURING_COPY=bbbb
+run_backup
+check "snapshot ids: exit 0" test "$RC" -eq 0
+check "snapshot ids: the file deleted mid-copy still reached R2 through its staged link" test -f "$(remote_file 'parcel-backups/files/bbbb')"
+check "snapshot ids: it was removed from the live directory" test ! -e "$DATA/files/bbbb"
+check "snapshot ids: both snapshot files are off-box" bash -c "test -f '$(remote_file parcel-backups/files/aaaa)' && test -f '$(remote_file parcel-backups/files/bbbb)'"
+check "snapshot ids: a post-snapshot upload waits for tomorrow" test ! -e "$(remote_file 'parcel-backups/files/cccc')"
+check "snapshot ids: summary counts the snapshot files" grep -q '2 file(s) in the snapshot' "$SB/out.log"
 teardown
 
 setup

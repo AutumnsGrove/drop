@@ -55,3 +55,35 @@ func Verify(ctx context.Context, path string) (Counts, error) {
 	}
 	return c, nil
 }
+
+// SnapshotFileIDs returns every file id recorded in a snapshot, sorted. The backup script uses it
+// as the exact set of files the night's snapshot names: it uploads those files, keeps them in the
+// remote mirror, and only removes remote files outside that set, so a file deleted after the
+// snapshot cannot leave the newest snapshot without its bytes.
+func SnapshotFileIDs(ctx context.Context, path string) ([]string, error) {
+	if _, err := os.Stat(path); err != nil {
+		return nil, fmt.Errorf("open snapshot: %w", err)
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=query_only(1)")
+	if err != nil {
+		return nil, fmt.Errorf("open snapshot: %w", err)
+	}
+	defer func() { _ = db.Close() }()
+	rows, err := db.QueryContext(ctx, `SELECT id FROM files ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("list snapshot files: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan snapshot file: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list snapshot files: %w", err)
+	}
+	return ids, nil
+}

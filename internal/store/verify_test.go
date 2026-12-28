@@ -28,6 +28,13 @@ func TestVerifyCountsAndRefusesCorruption(t *testing.T) {
 	if err != nil || c.Files != 2 || c.Shares != 1 {
 		t.Fatalf("verify snapshot: %+v %v", c, err)
 	}
+	ids, err := store.SnapshotFileIDs(ctx, snap)
+	if err != nil || len(ids) != 2 || ids[0] != "a" || ids[1] != "b" {
+		t.Fatalf("snapshot file ids: %v %v", ids, err)
+	}
+	if _, err := store.SnapshotFileIDs(ctx, filepath.Join(t.TempDir(), "missing.db")); err == nil {
+		t.Fatal("file ids of a missing snapshot passed")
+	}
 
 	// A missing file is an error, not an empty counts.
 	if _, err := store.Verify(ctx, filepath.Join(t.TempDir(), "missing.db")); err == nil {

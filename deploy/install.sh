@@ -53,7 +53,7 @@ for _ in $(seq 1 120); do
 		printf '\n'
 		log "running. Expose it once: sudo tailscale serve --bg --https=8904 http://127.0.0.1:8904"
 		log "then add the Meridian snippets in deploy/meridian/ and the two post-boot checks"
-	if ! command -v rclone >/dev/null 2>&1 || ! rclone listremotes 2>/dev/null | grep -q '^r2parcel:'; then
+	if ! command -v rclone >/dev/null 2>&1 || ! sudo -u "$owner" rclone listremotes 2>/dev/null | grep -q '^r2parcel:'; then
 		log "warning: the backup needs rclone and the r2parcel remote (docs/BACKUP.md); parcel-backup.timer will fail until they are set up"
 	fi
 		exit 0

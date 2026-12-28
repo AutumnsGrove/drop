@@ -77,3 +77,9 @@ Appended, never edited.
     binary on a scratch data directory and real rclone: backup, restore into an empty directory with
     matching counts and SHA-256 manifests, and the mirror prune, recorded in `docs/BACKUP.md`. The box
     drill runs with the box deploy.
+37. 2026-12-28: the mirror is taken from the snapshot, not the mutable files directory: the backup reads
+    the file ids out of the night's snapshot (`parcel verify -ids`), hard-links them into a staging
+    directory so a file deleted or swept mid-run still uploads, verifies those ids are in R2, and
+    prunes remote files outside that set. A file added after the snapshot waits for the next night.
+    This keeps the newest snapshot always restorable; `deploy/install.sh` checks rclone as the deploy
+    user, not root.

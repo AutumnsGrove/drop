@@ -12,15 +12,20 @@
 #   2. A fresh snapshot through the running container's own `/parcel snapshot -out backups/nightly.db`
 #      (VACUUM INTO, then opened and integrity-checked), and `/parcel verify` on it for the counts.
 #      The file name is deliberately not the watcher's pre-update.db.
+#      Its own file ids (`/parcel verify -ids`) are the exact set for the night: each is hard-linked
+#      into a staging directory beside the files (a file deleted or swept during the run keeps its
+#      bytes through the link), retrying the snapshot once if one vanished before it could be linked.
+#      The snapshot never names a file that is not off-box.
 #   3. Copy the nightly snapshot to data/backups/parcel-<date>.db and prune the local dated snapshots
 #      to $KEEP (before anything remote, so an unreachable bucket cannot let them pile up).
-#   4. Live files first: `rclone copy` data/files to <remote>/files/ (files never change once
-#      published, so an id uploads once), then every live id must appear in the remote listing.
+#   4. Files first: `rclone copy` the staged ids to <remote>/files/ (files never change once
+#      published, so an id uploads once), then every snapshot id must appear in the remote listing.
 #   5. The database snapshot to <remote>/db/parcel-<date>.db, then read it back and compare SHA-256:
 #      an upload that reported success is not a backup until the object is the same bytes.
 #   6. Remote snapshot retention: keep the newest $KEEP, only after tonight's snapshot verified.
-#   7. Mirror the live library: remote files no longer live locally (deleted or expired) are removed,
-#      so the backup bucket never resurrects a file the library has dropped.
+#   7. Mirror the snapshot's file set: remote files not named by tonight's snapshot are removed, so
+#      deleted or expired files leave the bucket and the newest snapshot is always restorable. A
+#      file uploaded after the snapshot waits for tomorrow's snapshot; `rclone sync` is never used.
 #   8. Write data/backups/heartbeat (UTC) and print one summary line.
 #
 # Exits non-zero on any failure. The restore runbook and drill are in docs/BACKUP.md.
@@ -76,29 +81,71 @@ sha256() {
 [ -d "$DATA/files" ] || fail "no files directory at $DATA/files; refusing to back up a missing data directory"
 mkdir -p "$LOCAL_DIR"
 
-# 2. A fresh snapshot through the running container. Delete last night's staging file first: a
-#    snapshot command that exits 0 without writing must not leave yesterday's database under
-#    today's name.
 snap="$LOCAL_DIR/nightly.db"
 snap_log="$(mktemp)"
-trap 'rm -f "$snap_log"' EXIT
-rm -f "$snap"
-if ! timeout 120 docker compose exec -T "$SERVICE" /parcel snapshot -out backups/nightly.db >"$snap_log" 2>&1; then
-	cat "$snap_log" >&2
-	fail "the snapshot command failed; nothing was uploaded"
-fi
-[ -s "$snap" ] || fail "the snapshot command reported success but backups/nightly.db is empty or missing"
+stage=""
+readback=""
+cleanup() {
+	[ -n "$stage" ] && rm -rf "$stage"
+	[ -n "$readback" ] && rm -rf "$readback"
+	rm -f "$snap_log"
+}
+trap cleanup EXIT
 
-# Integrity check and counts through the app's own verify subcommand.
-if ! counts="$(timeout 120 docker compose exec -T "$SERVICE" /parcel verify /data/backups/nightly.db 2>&1)"; then
-	printf '%s\n' "$counts" >&2
-	fail "the snapshot failed its integrity check; nothing was uploaded"
-fi
-records="$(printf '%s\n' "$counts" | sed -n 's/^ok: \([0-9][0-9]*\) file(s),.*/\1/p')"
-if [ -z "$records" ]; then
-	printf '%s\n' "$counts" >&2
-	fail "could not read the file count from verify"
-fi
+# 2. A fresh snapshot through the running container, checked by the app's own verify subcommand,
+#    then its file ids hard-linked into a staging directory. Delete last night's staging file first:
+#    a snapshot command that exits 0 without writing must not leave yesterday's database under
+#    today's name.
+#
+#    If a file vanished between the snapshot and the linking (the app's expiry sweep runs every
+#    minute), take a fresh snapshot so the night's set and the bytes always match.
+attempt=0
+while :; do
+	attempt=$((attempt + 1))
+	[ -n "$stage" ] && rm -rf "$stage"
+	stage=""
+	rm -f "$snap"
+	if ! timeout 120 docker compose exec -T "$SERVICE" /parcel snapshot -out backups/nightly.db >"$snap_log" 2>&1; then
+		cat "$snap_log" >&2
+		fail "the snapshot command failed; nothing was uploaded"
+	fi
+	[ -s "$snap" ] || fail "the snapshot command reported success but backups/nightly.db is empty or missing"
+	if ! counts="$(timeout 120 docker compose exec -T "$SERVICE" /parcel verify /data/backups/nightly.db 2>&1)"; then
+		printf '%s\n' "$counts" >&2
+		fail "the snapshot failed its integrity check; nothing was uploaded"
+	fi
+	records="$(printf '%s\n' "$counts" | sed -n 's/^ok: \([0-9][0-9]*\) file(s),.*/\1/p')"
+	if [ -z "$records" ]; then
+		printf '%s\n' "$counts" >&2
+		fail "could not read the file count from verify"
+	fi
+	if ! id_list="$(timeout 120 docker compose exec -T "$SERVICE" /parcel verify -ids /data/backups/nightly.db 2>&1)"; then
+		printf '%s\n' "$id_list" >&2
+		fail "could not list the snapshot's files"
+	fi
+	snap_ids="$(printf '%s\n' "$id_list" | grep -v '^$' | LC_ALL=C sort || true)"
+	snap_count=0
+	if [ -n "$snap_ids" ]; then
+		snap_count="$(printf '%s\n' "$snap_ids" | wc -l | tr -d ' ')"
+	fi
+	if [ "$snap_count" -ne "$records" ]; then
+		fail "verify listed $snap_count file id(s) for $records record(s); refusing to back up an inconsistent snapshot"
+	fi
+	stage="$(mktemp -d "$LOCAL_DIR/.stage.XXXXXX")"
+	missing=0
+	if [ "$snap_count" -gt 0 ]; then
+		while IFS= read -r fid; do
+			[ -n "$fid" ] || continue
+			ln "$DATA/files/$fid" "$stage/$fid" 2>/dev/null || missing=$((missing + 1))
+		done <<<"$snap_ids"
+	fi
+	if [ "$missing" -eq 0 ]; then
+		break
+	fi
+	if [ "$attempt" -ge 3 ]; then
+		fail "the snapshot names $missing file(s) not in $DATA/files; refusing to back up an inconsistent data directory"
+	fi
+done
 
 # 3. The dated snapshot on the box, then local retention (before anything remote).
 stamp="$(date -u +%Y-%m-%d)"
@@ -121,30 +168,16 @@ if [ "$excess" -gt 0 ]; then
 	done <<<"$(sed -n "1,${excess}p" <<<"$local_listing")"
 fi
 
-# The live files: top-level regular files in data/files. The staging directory .incoming is not
-# part of the library.
-live_listing="$(find "$DATA/files" -maxdepth 1 -type f -exec basename {} \; 2>/dev/null | LC_ALL=C sort || true)"
-live_count=0
-if [ -n "$live_listing" ]; then
-	live_count="$(printf '%s\n' "$live_listing" | wc -l | tr -d ' ')"
-fi
-
-# A database that names files but a files directory with none is a broken volume, not an empty
-# library. Refuse before anything remote is touched, especially the mirror prune in step 7.
-if [ "$records" -gt 0 ] && [ "$live_count" -eq 0 ]; then
-	fail "the database lists $records file(s) but $DATA/files is empty; refusing to back up a broken data directory"
-fi
-
-# 4. Files first, so the snapshot never lands before the bytes it names are off-box. Copy, never
-# sync: this script removes remote files only in the explicit mirror step after the snapshot verified.
-if ! timeout 21600 rclone copy --exclude '.incoming/**' "$DATA/files" "$(remote_path files)"; then
+# 4. Files first, so the snapshot never lands before the bytes it names are off-box. The staging
+#    directory holds exactly the snapshot's ids; copy, never sync.
+if ! timeout 21600 rclone copy "$stage" "$(remote_path files)"; then
 	fail "file upload to $(remote_path files) failed"
 fi
 if ! remote_files="$(timeout 120 rclone lsf --files-only "$(remote_path files)" | LC_ALL=C sort)"; then
 	fail "could not list $(remote_path files) to verify the files"
 fi
-if [ "$live_count" -gt 0 ]; then
-	missing="$(LC_ALL=C comm -23 <(printf '%s\n' "$live_listing") <(printf '%s\n' "$remote_files") || true)"
+if [ "$snap_count" -gt 0 ]; then
+	missing="$(LC_ALL=C comm -23 <(printf '%s\n' "$snap_ids") <(printf '%s\n' "$remote_files") || true)"
 	if [ -n "$missing" ]; then
 		fail "file verification failed, not in $(remote_path files): $(printf '%s' "$missing" | tr '\n' ' ')"
 	fi
@@ -154,12 +187,11 @@ fi
 if ! timeout 300 rclone copyto "$file" "$(remote_path "db/$name")"; then
 	fail "snapshot upload to $(remote_path "db/$name") failed"
 fi
-stage="$(mktemp -d)"
-trap 'rm -rf "$stage" "$snap_log"' EXIT
-if ! timeout 180 rclone copyto "$(remote_path "db/$name")" "$stage/readback.db"; then
+readback="$(mktemp -d)"
+if ! timeout 300 rclone copyto "$(remote_path "db/$name")" "$readback/readback.db"; then
 	fail "read-back of $(remote_path "db/$name") failed; the upload was not verified"
 fi
-remote_sum="$(sha256 "$stage/readback.db")"
+remote_sum="$(sha256 "$readback/readback.db")"
 if [ "$local_sum" != "$remote_sum" ]; then
 	fail "read-back of $(remote_path "db/$name") does not match (sha256 $remote_sum, want $local_sum)"
 fi
@@ -183,12 +215,12 @@ if [ "$excess" -gt 0 ]; then
 	done <<<"$(sed -n "1,${excess}p" <<<"$remote_db")"
 fi
 
-# 7. Mirror the live library: a remote file no longer live locally is a delete or expiry the nightly
-#    run should carry off-box too. remote_files was listed after this run's uploads, so a new upload
-#    is in both lists; a name only on the remote is no longer live.
+# 7. Mirror the snapshot's file set: a remote file not named by tonight's snapshot (deleted or
+#    expired before it) is removed, so the bucket holds exactly what the newest snapshot can restore.
+#    remote_files was listed after this run's uploads.
 files_removed=0
 if [ -n "$remote_files" ]; then
-	gone="$(LC_ALL=C comm -13 <(printf '%s\n' "$live_listing") <(printf '%s\n' "$remote_files") || true)"
+	gone="$(LC_ALL=C comm -13 <(printf '%s\n' "$snap_ids") <(printf '%s\n' "$remote_files") || true)"
 	if [ -n "$gone" ]; then
 		while IFS= read -r old; do
 			[ -n "$old" ] || continue
@@ -202,4 +234,4 @@ fi
 printf '%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$LOCAL_DIR/heartbeat.tmp"
 mv "$LOCAL_DIR/heartbeat.tmp" "$LOCAL_DIR/heartbeat"
 
-echo "backup ok: $name ($(du -h "$file" | cut -f1)), $records file record(s), $live_count live file(s), $remote_removed old snapshot(s) removed, $files_removed deleted file(s) removed from the backup, $local_removed old local snapshot(s) removed, remote $REMOTE"
+echo "backup ok: $name ($(du -h "$file" | cut -f1)), $records file record(s), $snap_count file(s) in the snapshot, $remote_removed old snapshot(s) removed, $files_removed deleted file(s) removed from the backup, $local_removed old local snapshot(s) removed, remote $REMOTE"

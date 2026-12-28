@@ -198,6 +198,10 @@ func TestSnapshotOutVerifyAndBackupHeartbeat(t *testing.T) {
 	if err := run(t.Context(), []string{"verify", filepath.Join(data, "missing.db")}, getenv, &out); err == nil {
 		t.Fatal("verify of a missing file passed")
 	}
+	out.Reset()
+	if err := run(t.Context(), []string{"verify", "-ids", filepath.Join(data, "backups", "nightly.db")}, getenv, &out); err != nil || strings.TrimSpace(out.String()) != "" {
+		t.Fatalf("verify -ids on an empty library: %v %q", err, out.String())
+	}
 
 	// Doctor: with the watcher alive, a missing backup heartbeat is a warning, a fresh one is ok,
 	// a stale or unreadable one is a failure.

@@ -7,7 +7,7 @@ Test first, three routes (happy, bad, sad). No sleeping, no network beyond `http
 | Server, settings, database, library, share client, update signals | beside the code |
 | Share Worker (signing, records, password, link pages, expiry sweep) | `worker/test`, vitest in workerd |
 | Update watcher | `deploy/watcher/test.sh`, with fake `docker` and `curl` |
-| Nightly backup | `deploy/backup/test.sh`, with fake `docker` and `rclone` (78 checks) |
+| Nightly backup | `deploy/backup/test.sh`, with fake `docker` and `rclone` (89 checks) |
 | Frontend logic | Vitest (`web/src/lib/*.test.ts`) |
 | Browser | Playwright with axe, `web/e2e`: each mockup frame as a named state, phone first and the desktop frames at 1280 px |
 | Fuzz | `CleanName`, `ParseKeep`, `ContentDisposition`, the update state reader, with seeds |

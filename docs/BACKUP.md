@@ -14,27 +14,29 @@ The original file is in the library and is backed up here.
 **04:40 local time with up to 10 minutes of jitter** (`Persistent=true`):
 
 1. **Guards.** `data/parcel.db` and `data/files` must exist. A missing data volume is a lost disk, not
-   an empty library, and the script refuses to run over the good copy in R2 (and refuses when the
-   database names files but `data/files` has none).
-2. **Snapshot.** Through the running container:
+   an empty library, and the script refuses to run over the good copy in R2.
+2. **Snapshot and its file set.** Through the running container:
    `docker compose exec -T parcel /parcel snapshot -out backups/nightly.db`. That is `VACUUM INTO`,
    then the snapshot is opened and `PRAGMA integrity_check`ed; a separate file from the watcher's
-   `pre-update.db`. `docker compose exec -T parcel /parcel verify /data/backups/nightly.db` checks it
-   again and prints the record counts the script reports.
+   `pre-update.db`. `parcel verify` prints the record counts, and `parcel verify -ids` prints the
+   exact ids the snapshot names. Each id is hard-linked into a staging directory beside
+   `data/backups/` (a file deleted or swept during the run keeps its bytes through the link); if a
+   file vanished between the snapshot and linking, the script retakes the snapshot (up to three
+   tries, then it refuses rather than backup an inconsistent set).
 3. **Local retention.** The snapshot becomes `data/backups/parcel-YYYY-MM-DD.db`; the newest 30 dated
    snapshots are kept on the box, pruned before anything remote so an unreachable bucket cannot let
    them pile up.
-4. **Files first.** `rclone copy` of `data/files` to `<remote>/files/` (excluding `.incoming/`).
-   Files are never changed once published, so an id uploads once; every live id must then appear in
-   the remote listing.
+4. **Files first.** `rclone copy` of the staged snapshot ids to `<remote>/files/`. Files are never
+   changed once published, so an id uploads once; every snapshot id must then appear in the remote
+   listing. A file uploaded after the snapshot waits for the next night's snapshot.
 5. **Snapshot.** `rclone copyto` to `<remote>/db/parcel-YYYY-MM-DD.db`, then the snapshot is read back
    and its SHA-256 compared: an upload that reported success is not a backup until the bytes match.
 6. **Remote retention.** The newest 30 dated snapshots stay in `<remote>/db/`; older ones are deleted
    only after tonight's snapshot verified.
-7. **Mirror the live library.** Remote files whose ids are no longer live locally (deleted or expired,
-   or carried off by the sweep) are removed from `<remote>/files/`, so the backup never resurrects a
-   file the library dropped. `rclone sync` is never used: uploads are `copy`, removals are an explicit
-   per-object delete after the snapshot verified.
+7. **Mirror the snapshot's file set.** Remote files not named by tonight's snapshot are removed from
+   `<remote>/files/`, so deleted or expired files leave the bucket and the newest snapshot is always
+   restorable. `rclone sync` is never used: uploads are `copy`, removals are an explicit per-object
+   delete after the snapshot verified.
 8. **Heartbeat.** `data/backups/heartbeat` (UTC) is written only on success. `parcel doctor` warns
    `none yet` on a fresh box and fails when the heartbeat is older than 48 hours or unreadable.
 
@@ -128,17 +130,20 @@ service once).
 yet): a scratch data directory driven by the real app binary (a thin `docker compose exec` shim
 called it) and the real `rclone`, with synthetic files only.
 
-- Took a fresh backup: `backup ok: parcel-2026-12-28.db (36K), 3 file record(s), 3 live file(s), 0 old
-  snapshot(s) removed, 0 deleted file(s) removed from the backup, 0 old local snapshot(s) removed,
-  remote r2parcel:parcel-backups`. R2 held `db/parcel-2026-12-28.db` and three `files/` objects;
-  `parcel verify` on the snapshot printed `ok: 3 file(s), 0 share(s)`.
+- Took a fresh backup: `backup ok: parcel-2026-12-28.db (36K), 3 file record(s), 3 file(s) in the
+  snapshot, 0 old snapshot(s) removed, 0 deleted file(s) removed from the backup, 0 old local
+  snapshot(s) removed, remote r2parcel:parcel-backups`. R2 held `db/parcel-2026-12-28.db` and the
+  three `files/` ids; `parcel verify` on the snapshot printed `ok: 3 file(s), 0 share(s)` and
+  `verify -ids` listed the same three ids the bucket held.
 - Restored from R2 into an empty directory: `verify` printed `ok: 3 file(s), 0 share(s)`, the SHA-256
   manifests of `data/files/` and the restored `files/` were identical (3 files: 620 B, 38 B, 512 KiB),
   and a scratch server on the restored copy answered `/api/files` with the same list as the live one
   and byte-identical downloads for all three.
 - Deleted one file from the live copy and ran the backup again: `backup ok: ... 2 file record(s), 2
-  live file(s), ..., 1 deleted file(s) removed from the backup`. R2 listing dropped to two objects and
-  `verify` on the read-back snapshot printed `ok: 2 file(s), 0 share(s)`.
+  file(s) in the snapshot, ..., 1 deleted file(s) removed from the backup`. R2 listing dropped to two
+  objects and `verify` on the read-back snapshot printed `ok: 2 file(s), 0 share(s)`.
 - `doctor` on the scratch copy printed `ok backup heartbeat (last backup 0s ago)`.
+- Re-run after the snapshot-id change (D37): the same counts, and the mirror kept a file deleted
+  mid-copy because the snapshot named it (covered by the test suite too).
 - The drill's objects were purged from the bucket afterwards; it starts empty for the box install.
   The real box drill runs with the box deploy (slice 1/2/4).

@@ -60,7 +60,7 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 - 6d Share links: a Cloudflare Worker (`worker/`) with its own R2 bucket, signed uploads and deletes,
   the three link pages, an optional PBKDF2 password, expiry enforced by the Worker, the share section
   and Shared chip on the screen, and the sharing frames as browser states.
-- 5 Backups: `deploy/backup/` (script, service, timer, 78-check test), `parcel snapshot -out` and
+- 5 Backups: `deploy/backup/` (script, service, timer, 89-check test), `parcel snapshot -out` and
   `parcel verify`, the doctor heartbeat, the `parcel-backups` bucket and `r2parcel` remote, and a
   restore drill from R2 into an empty directory.
 

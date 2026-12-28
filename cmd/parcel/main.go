@@ -175,14 +175,32 @@ func snapshot(ctx context.Context, cfg config.Config, args []string, out io.Writ
 	return nil
 }
 
-// verifyDB checks a SQLite snapshot and prints its record counts. It never modifies the file.
+// verifyDB checks a SQLite snapshot and prints its record counts, or with -ids the file ids one
+// per line (what the backup script mirrors). It never modifies the file.
 func verifyDB(ctx context.Context, args []string, out io.Writer) error {
-	if len(args) != 1 {
-		return fmt.Errorf("verify: use parcel verify <database path>")
+	fs := flag.NewFlagSet("verify", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	ids := fs.Bool("ids", false, "print file ids, one per line")
+	if err := fs.Parse(args); err != nil {
+		return fmt.Errorf("verify: %w", err)
 	}
-	c, err := store.Verify(ctx, args[0])
+	if fs.NArg() != 1 {
+		return fmt.Errorf("verify: use parcel verify [-ids] <database path>")
+	}
+	path := fs.Arg(0)
+	if *ids {
+		list, err := store.SnapshotFileIDs(ctx, path)
+		if err != nil {
+			return fmt.Errorf("verify %s: %w", path, err)
+		}
+		for _, id := range list {
+			_, _ = fmt.Fprintln(out, id)
+		}
+		return nil
+	}
+	c, err := store.Verify(ctx, path)
 	if err != nil {
-		return fmt.Errorf("verify %s: %w", args[0], err)
+		return fmt.Errorf("verify %s: %w", path, err)
 	}
 	_, _ = fmt.Fprintf(out, "ok: %d file(s), %d share(s)\n", c.Files, c.Shares)
 	return nil
