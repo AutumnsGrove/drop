@@ -1,6 +1,12 @@
+<div align="center">
+
+<img width="180" height="180" src="web/static/icon-512.png" alt="Parcel's icon: a parcel tied in blue, carried by a coral balloon over a town with lit windows at night">
+
 # Parcel
 
 Put a file on your own server and share it for a while.
+
+</div>
 
 **Status:** the first version: upload, list, download, delete, keep and expiry, on a phone and on a
 computer. Sharing by link (a Cloudflare Worker, R2 and an optional password) is the next slice; see
