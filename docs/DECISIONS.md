@@ -50,3 +50,7 @@ Appended, never edited.
     secret, scratch state) beside the real server on loopback, which is why the password cookie drops
     `Secure` on plain http only; deployed links are https and keep it. A `worker` CI job runs
     `tsc --noEmit` and the vitest suite, and the e2e job installs the Worker's dependencies.
+31. 2026-12-28: the Worker keeps `wrangler.jsonc` for vitest and local workerd, and `cloudflare.config.ts`
+    for `cf deploy` (from `cf migrate`). Every Cloudflare step for this slice (the R2 bucket, the
+    deploy, the signing secret, the cron trigger) went through the `cf` CLI. The server-side URL and
+    secret are kept out of the repo and the image until the box deploy.
