@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/AutumnsGrove/parcel/internal/config"
+	"github.com/AutumnsGrove/parcel/internal/library"
 	"github.com/AutumnsGrove/parcel/internal/server"
 	"github.com/AutumnsGrove/parcel/internal/store"
 	"github.com/AutumnsGrove/parcel/internal/update"
@@ -68,6 +69,14 @@ func serve(ctx context.Context, cfg config.Config) error {
 	if err != nil {
 		return fmt.Errorf("open embedded app: %w", err)
 	}
+	files, err := library.New(db, cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	if err := files.CleanOrphans(ctx); err != nil {
+		return fmt.Errorf("clean up files: %w", err)
+	}
+	go files.Run(ctx, time.Minute)
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: server.New(server.Config{
