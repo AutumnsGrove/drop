@@ -17,7 +17,7 @@
 - Models/providers: none
 - Irreversible actions in the UI: deleting anything confirms first
 - Limits: request timeouts 30 s (set, and slid per chunk on the two transfer routes); `mem_limit` 128m /
-  `memswap_limit` 192m (a guess, measure on the box). Size limits: 2 GB per file, 20 GB total, checked
+  `memswap_limit` 192m (a guess, measure on the box). Size limits: 2 GB per file, 35 GB total, checked
   against 185 GB free on the box on 2026-12-28 (D9)
 - Mockups: `mockups/`, chosen 2026-12-28
 - Meridian: everyday, build stamp, restart/stop/start/update
