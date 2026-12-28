@@ -6,9 +6,9 @@ EMBED       := internal/webui/dist
 VERSION     ?= r$(shell git rev-list --count HEAD).$(shell git rev-parse --short HEAD)
 LDFLAGS     := -s -w -X github.com/AutumnsGrove/parcel/internal/version.Version=$(VERSION)
 
-.PHONY: check check-fast fmt fmt-check vet lint test vuln web web-check guard watcher-test build docker clean
+.PHONY: check check-fast fmt fmt-check vet lint test coverage vuln web web-check e2e guard watcher-test build docker clean
 
-check: check-fast lint vuln build ## everything CI requires
+check: check-fast lint coverage vuln build e2e ## everything CI requires
 check-fast: fmt-check vet test web-check guard watcher-test
 
 fmt:
@@ -27,6 +27,12 @@ lint:
 
 test:
 	CGO_ENABLED=1 go test -race -shuffle=on -count=1 ./cmd/... ./internal/...
+
+coverage:
+	bash scripts/coverage.sh
+
+e2e: web
+	cd web && pnpm run test:e2e
 
 vuln:
 	$(GOVULNCHECK) ./cmd/... ./internal/...
