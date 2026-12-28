@@ -3,9 +3,20 @@ import ts from 'typescript-eslint';
 import globals from 'globals';
 
 export default [
-  { ignores: ['**/build/', '**/.svelte-kit/', '**/node_modules/'] },
+  {
+    ignores: [
+      '**/build/',
+      '**/.svelte-kit/',
+      '**/node_modules/',
+      '**/playwright-report/',
+      '**/test-results/',
+    ],
+  },
   ...ts.configs.recommended,
   ...svelte.configs.recommended,
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
-  { files: ['**/*.svelte'], languageOptions: { parserOptions: { parser: ts.parser } } },
+  {
+    files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
+    languageOptions: { parserOptions: { parser: ts.parser } },
+  },
 ];

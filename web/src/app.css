@@ -1,0 +1,270 @@
+/* Parcel's tokens and shared pieces. Plain CSS, one accent, phone first. The desktop layout starts at
+   900 px (docs/DECISIONS.md D19); a media query cannot read a custom property, so the number is written
+   in each file that needs it. */
+
+@font-face {
+  font-family: 'Lexend';
+  src: url('/fonts/lexend-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/bricolage-grotesque-latin-opsz-wght-normal.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --ground: #0b1118;
+  --card: #121b25;
+  --raised: #1a2633;
+  --pressed: #223243;
+  --line: rgba(233, 236, 241, 0.08);
+  --wash: rgba(98, 182, 240, 0.15);
+  --text: #e9ecf1;
+  --dim: #93a2b4;
+  --accent: #62b6f0;
+  --ink: #061827;
+  --warn: #f2b866;
+  --danger: #f29486;
+  --danger-wash: rgba(242, 148, 134, 0.12);
+  --scrim: rgba(2, 6, 10, 0.7);
+  --type: 'Lexend', system-ui, sans-serif;
+  --display: 'Bricolage Grotesque', 'Lexend', system-ui, sans-serif;
+  --radius: 16px;
+  --pill: 999px;
+  --tap: 44px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--type);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Phone or desktop only. */
+@media (max-width: 899px) {
+  .desk-only {
+    display: none !important;
+  }
+}
+
+@media (min-width: 900px) {
+  .phone-only {
+    display: none !important;
+  }
+}
+
+/* Pills and buttons. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--pill);
+  font: 500 15px var(--type);
+  white-space: nowrap;
+  text-decoration: none;
+  background: var(--raised);
+  color: var(--text);
+}
+
+.pill.accent {
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.pill.danger {
+  background: var(--card);
+  color: var(--danger);
+}
+
+.pill.danger.raised {
+  background: var(--raised);
+}
+
+.pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--dim);
+  text-decoration: none;
+}
+
+/* The keep-for chips. */
+.chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--pill);
+  font: 500 13px var(--type);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--accent);
+}
+
+.chip .mark {
+  margin-right: 5px;
+}
+
+.chip:disabled {
+  opacity: 0.6;
+}
+
+/* Cards, kind tiles and the search field. */
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+}
+
+.track {
+  height: 6px;
+  border-radius: 9px;
+  background: var(--pressed);
+  overflow: hidden;
+}
+
+.track .fill {
+  height: 100%;
+  border-radius: 9px;
+  background: var(--accent);
+}
+
+.kind {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 12px;
+}
+
+.tint-archive {
+  background: #4a4368;
+}
+.tint-pdf {
+  background: #6a423b;
+}
+.tint-video {
+  background: #3c5a48;
+}
+.tint-text {
+  background: #35506e;
+}
+.tint-image {
+  background: #4b3d5e;
+}
+.tint-other {
+  background: #3d4b5c;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: var(--pill);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--dim);
+}
+
+.search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 400 14px var(--type);
+}
+
+.search input:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
