@@ -8,16 +8,17 @@
 - Backend: Go
 - Frontend: SvelteKit
 - Data: uploaded files and their records in data/; expired files are meant to go
-- Backup: none yet, because there is nothing to lose. A bucket of its own before the first real data
-  (house sheet 8.5)
+- Backup: none yet, because there is nothing to lose. Slice 5, built after the first version and before
+  any real file lands on the box; a bucket of its own (house sheet 8.5)
 - Exposure: loopback + tailscale serve; share links are served by a Cloudflare Worker, never by this box
-- Identity lock: Host + Origin. Revisit before real data
+- Identity lock: Host + Origin, revisited before real data on 2026-12-28 and kept (D10)
 - Outbound calls: none yet; later the share Worker
 - Secrets: none yet; later the Worker signing secret
 - Models/providers: none
 - Irreversible actions in the UI: deleting anything confirms first
-- Limits: request timeouts 30 s (set); `mem_limit` 128m / `memswap_limit` 192m (a guess, measure on
-  the box). Size limits: with the features
+- Limits: request timeouts 30 s (set, and slid per chunk on the two transfer routes); `mem_limit` 128m /
+  `memswap_limit` 192m (a guess, measure on the box). Size limits: 2 GB per file, 35 GB total, checked
+  against 185 GB free on the box on 2026-12-28 (D9)
 - Mockups: `mockups/`, chosen 2026-12-28
 - Meridian: everyday, build stamp, restart/stop/start/update
 - Installable app: yes (manifest, icons, shell worker)
@@ -43,11 +44,21 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 | 2 Update handshake and image publishing | written, not yet run on the box |
 | 3 Data layer | empty database, snapshot and doctor |
 | 4 Meridian and homelab | snippets and doc written, not installed |
-| 5 Backups | before real data |
+| 5 Backups | after the first version, before real data |
 | Mockups | done, `mockups/` |
-| 6 The product | next |
+| 6a Files and their records | next |
+| 6b The files API | next |
+| 6c The files screen | next |
+| 6d Share links | the slice after |
+
+## First version pieces
+- 6a Files and their records: migration for the `files` table, a writer and a reader pool, the library on
+  disk (staging, the two caps, expiry sweep, orphan cleanup), the filename and keep validators.
+- 6b The files API: upload, list, download, keep, delete and settings routes behind the guards, streaming
+  both ways with a deadline that slides per chunk.
+- 6c The files screen: the nine first-version mockup frames, vendored fonts, Vitest, Playwright with axe.
+  The sharing frames (Shared chip, password switch, the three link pages) wait for 6d.
 
 ## Open
-- Size limit per file and total disk cap. The mockups show 2 GB and 20 GB, which are guesses: check the
-  free space on the box.
 - A share link is unlisted, not private. Say so where it is made, and expire the R2 copy too.
+- Slice 5 needs its own R2 bucket and token, made by Autumn when the backup slice starts.
