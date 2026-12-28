@@ -6,9 +6,9 @@ EMBED       := internal/webui/dist
 VERSION     ?= r$(shell git rev-list --count HEAD).$(shell git rev-parse --short HEAD)
 LDFLAGS     := -s -w -X github.com/AutumnsGrove/parcel/internal/version.Version=$(VERSION)
 
-.PHONY: check check-fast fmt fmt-check vet lint test coverage vuln web web-check e2e guard watcher-test build docker clean
+.PHONY: check check-fast fmt fmt-check vet lint test coverage vuln web web-check worker-deps worker-check e2e guard watcher-test build docker clean
 
-check: check-fast lint coverage vuln build e2e ## everything CI requires
+check: check-fast lint coverage vuln worker-check build e2e ## everything CI requires
 check-fast: fmt-check vet test web-check guard watcher-test
 
 fmt:
@@ -31,7 +31,13 @@ test:
 coverage:
 	bash scripts/coverage.sh
 
-e2e: web
+worker-deps:
+	cd worker && pnpm install --frozen-lockfile
+
+worker-check: worker-deps
+	cd worker && pnpm run check && pnpm test
+
+e2e: web worker-deps
 	cd web && pnpm run test:e2e
 
 vuln:

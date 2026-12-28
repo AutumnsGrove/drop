@@ -49,7 +49,7 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 | 6a Files and their records | done |
 | 6b The files API | done |
 | 6c The files screen | done |
-| 6d Share links | next |
+| 6d Share links | done |
 
 ## First version pieces
 - 6a Files and their records: migration for the `files` table, a writer and a reader pool, the library on
@@ -57,7 +57,9 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 - 6b The files API: upload, list, download, keep, delete and settings routes behind the guards, streaming
   both ways with a deadline that slides per chunk.
 - 6c The files screen: the nine first-version mockup frames, vendored fonts, Vitest, Playwright with axe.
-  The sharing frames (Shared chip, password switch, the three link pages) wait for 6d.
+- 6d Share links: a Cloudflare Worker (`worker/`) with its own R2 bucket, signed uploads and deletes,
+  the three link pages, an optional PBKDF2 password, expiry enforced by the Worker, the share section
+  and Shared chip on the screen, and the sharing frames as browser states.
 
 ## Open
 - A share link is unlisted, not private. Say so where it is made, and expire the R2 copy too.
