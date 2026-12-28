@@ -1,0 +1,29 @@
+# `docker compose up -d` from this folder. Host networking, so the container's 127.0.0.1 is the box's:
+# the loopback rule stays true and `tailscale serve` is the only way in. No ports, no build.
+name: drop
+
+services:
+  drop:
+    # Pinned by digest in .env by the update watcher.
+    image: ${DROP_IMAGE:?DROP_IMAGE is not set; see docs/INSTALL.md}
+    container_name: drop
+    network_mode: host
+    user: "${DROP_UID:-1000}:${DROP_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    environment:
+      DROP_ADDR: 127.0.0.1:8904
+      DROP_ALLOWED_HOSTS: ${DROP_ALLOWED_HOSTS:-}
+      DROP_FRAME_ORIGINS: ${DROP_FRAME_ORIGINS:-}
+    volumes:
+      - ./data:/data
+      - ./update-signal:/update-signal
+    stop_grace_period: 30s
+    restart: unless-stopped
+    # House sheet 2.17. A guess until measured on the box.
+    mem_limit: 128m
+    memswap_limit: 192m
