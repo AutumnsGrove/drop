@@ -28,7 +28,7 @@
 </script>
 
 <main>
-  <h1>Drop</h1>
+  <h1>Parcel</h1>
   <p>Put a file on your own server and share it for a while.</p>
   <p>Nothing to do here yet.</p>
 

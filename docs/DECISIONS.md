@@ -11,3 +11,4 @@ Appended, never edited.
 6. 2026-12-28: a shared link can have a password, optional and off by default. The share Worker has to
    check it, so the file is never reachable by a plain bucket link.
 7. 2026-12-28: a file is kept for 7 days unless you pick 1 day, 30 days or keep.
+8. 2026-12-28: renamed Drop to Parcel. The old name was a placeholder; the repo, module, env prefix, database file and unit names all follow the new name.

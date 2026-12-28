@@ -1,14 +1,14 @@
 # `docker compose up -d` from this folder. Host networking, so the container's 127.0.0.1 is the box's:
 # the loopback rule stays true and `tailscale serve` is the only way in. No ports, no build.
-name: drop
+name: parcel
 
 services:
-  drop:
+  parcel:
     # Pinned by digest in .env by the update watcher.
-    image: ${DROP_IMAGE:?DROP_IMAGE is not set; see docs/INSTALL.md}
-    container_name: drop
+    image: ${PARCEL_IMAGE:?PARCEL_IMAGE is not set; see docs/INSTALL.md}
+    container_name: parcel
     network_mode: host
-    user: "${DROP_UID:-1000}:${DROP_GID:-1000}"
+    user: "${PARCEL_UID:-1000}:${PARCEL_GID:-1000}"
     read_only: true
     cap_drop: [ALL]
     security_opt:
@@ -16,9 +16,9 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m,mode=1777
     environment:
-      DROP_ADDR: 127.0.0.1:8904
-      DROP_ALLOWED_HOSTS: ${DROP_ALLOWED_HOSTS:-}
-      DROP_FRAME_ORIGINS: ${DROP_FRAME_ORIGINS:-}
+      PARCEL_ADDR: 127.0.0.1:8904
+      PARCEL_ALLOWED_HOSTS: ${PARCEL_ALLOWED_HOSTS:-}
+      PARCEL_FRAME_ORIGINS: ${PARCEL_FRAME_ORIGINS:-}
     volumes:
       - ./data:/data
       - ./update-signal:/update-signal

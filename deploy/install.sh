@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Install Drop on the box. Idempotent. It builds nothing and does not expose the tailnet.
+# Install Parcel on the box. Idempotent. It builds nothing and does not expose the tailnet.
 #
-#   cd ~/Drop && sudo deploy/install.sh
+#   cd ~/Parcel && sudo deploy/install.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,26 +18,26 @@ owner="${SUDO_USER:-}"
 
 if [ ! -f "$ENV_FILE" ]; then
 	install -m 600 "$ROOT/.env.example" "$ENV_FILE"
-	sed -i "s/^DROP_UID=.*/DROP_UID=$(id -u "$owner")/; s/^DROP_GID=.*/DROP_GID=$(id -g "$owner")/" "$ENV_FILE"
+	sed -i "s/^PARCEL_UID=.*/PARCEL_UID=$(id -u "$owner")/; s/^PARCEL_GID=.*/PARCEL_GID=$(id -g "$owner")/" "$ENV_FILE"
 	log "created .env"
 fi
 chown "$owner" "$ENV_FILE"
 chmod 600 "$ENV_FILE"
-grep -q '^DROP_ALLOWED_HOSTS=.\+' "$ENV_FILE" || die "set DROP_ALLOWED_HOSTS in .env, then run this again"
+grep -q '^PARCEL_ALLOWED_HOSTS=.\+' "$ENV_FILE" || die "set PARCEL_ALLOWED_HOSTS in .env, then run this again"
 
 install -d -m 700 -o "$owner" "$ROOT/data"
 install -d -m 755 -o "$owner" "$ROOT/update-signal"
 
 if ss -ltn "sport = :8904" 2>/dev/null | grep -q LISTEN; then
-	[ -n "$(docker ps --filter name=^drop$ -q)" ] || die "port 8904 is already in use"
+	[ -n "$(docker ps --filter name=^parcel$ -q)" ] || die "port 8904 is already in use"
 fi
 
-for unit in drop-update.path drop-update.service drop-tick.service drop-tick.timer; do
+for unit in parcel-update.path parcel-update.service parcel-tick.service parcel-tick.timer; do
 	sed "s|@INSTALL_DIR@|$ROOT|g; s|@USER@|$owner|g" "$ROOT/deploy/watcher/$unit" >"/etc/systemd/system/$unit"
 	chmod 644 "/etc/systemd/system/$unit"
 done
 systemctl daemon-reload
-systemctl enable --now drop-update.path drop-tick.timer >/dev/null
+systemctl enable --now parcel-update.path parcel-tick.timer >/dev/null
 
 cd "$ROOT"
 docker compose pull

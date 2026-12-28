@@ -1,5 +1,5 @@
 [Unit]
-Description=Drop update watcher heartbeat (one-shot)
+Description=Parcel update watcher heartbeat (one-shot)
 After=network-online.target
 StartLimitIntervalSec=0
 

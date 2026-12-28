@@ -1,6 +1,6 @@
 # Notes for agents
 
-`drop`: Put a file on your own server and share it for a while. The house standard is `homelab/docs/project-start.md`; this file adds what is
+`parcel`: Put a file on your own server and share it for a while. The house standard is `homelab/docs/project-start.md`; this file adds what is
 specific here and wins over `AGENTS.md` if they disagree.
 
 ## Start here, in this order

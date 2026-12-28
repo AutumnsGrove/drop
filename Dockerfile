@@ -22,21 +22,21 @@ ARG TARGETARCH=arm64
 ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
       -trimpath -buildvcs=false \
-      -ldflags "-s -w -X github.com/AutumnsGrove/drop/internal/version.Version=${VERSION}" \
-      -o /out/drop ./cmd/drop
+      -ldflags "-s -w -X github.com/AutumnsGrove/parcel/internal/version.Version=${VERSION}" \
+      -o /out/parcel ./cmd/parcel
 
 FROM gcr.io/distroless/static-debian12:nonroot
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="Drop" \
+LABEL org.opencontainers.image.title="Parcel" \
       org.opencontainers.image.description="Put a file on your own server and share it for a while." \
       org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.source="https://github.com/AutumnsGrove/drop"
-COPY --from=build /out/drop /drop
+      org.opencontainers.image.source="https://github.com/AutumnsGrove/parcel"
+COPY --from=build /out/parcel /parcel
 COPY --from=build --chown=nonroot:nonroot /out/data /data
-ENV DROP_DATA_DIR=/data DROP_UPDATE_DIR=/update-signal
+ENV PARCEL_DATA_DIR=/data PARCEL_UPDATE_DIR=/update-signal
 # Loopback only; `tailscale serve` on the host is the way in.
 EXPOSE 8904
 USER nonroot:nonroot
-HEALTHCHECK --interval=10s --timeout=5s --start-period=5s CMD ["/drop", "healthcheck"]
-ENTRYPOINT ["/drop"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=5s CMD ["/parcel", "healthcheck"]
+ENTRYPOINT ["/parcel"]
 CMD ["serve"]

@@ -1,4 +1,4 @@
-module github.com/AutumnsGrove/drop
+module github.com/AutumnsGrove/parcel
 
 go 1.27.5
 

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/AutumnsGrove/drop/internal/server"
-	"github.com/AutumnsGrove/drop/internal/update"
+	"github.com/AutumnsGrove/parcel/internal/server"
+	"github.com/AutumnsGrove/parcel/internal/update"
 )
 
 func newHandler() http.Handler {

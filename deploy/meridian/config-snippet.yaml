@@ -1,6 +1,6 @@
 # Add under `services:` in ~/Meridian/config.yaml. The probe uses localhost, the link the tailnet name.
-  - id: drop
-    name: Drop
+  - id: parcel
+    name: Parcel
     section: everyday
     icon: upload
     description: share files from your own server
@@ -14,5 +14,5 @@
       vitals:
         - {kind: json_field, label: build, url: "http://localhost:8904/healthz", path: version}
     control:
-      target: drop
+      target: parcel
       actions: [restart, stop, start, update]

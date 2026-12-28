@@ -1,6 +1,6 @@
 {
-  "name": "Drop",
-  "short_name": "Drop",
+  "name": "Parcel",
+  "short_name": "Parcel",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
