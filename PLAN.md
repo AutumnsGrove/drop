@@ -47,7 +47,7 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 | 5 Backups | after the first version, before real data |
 | Mockups | done, `mockups/` |
 | 6a Files and their records | done |
-| 6b The files API | next |
+| 6b The files API | done |
 | 6c The files screen | next |
 | 6d Share links | the slice after |
 
