@@ -1,6 +1,7 @@
 package share
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -60,7 +61,7 @@ func TestSignHeaders(t *testing.T) {
 }
 
 func TestSignRequestSignsPathAndQuery(t *testing.T) {
-	req, err := http.NewRequest(http.MethodGet, "https://share.example.test/d/abc?x=1&y=two%20words", nil)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "https://share.example.test/d/abc?x=1&y=two%20words", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

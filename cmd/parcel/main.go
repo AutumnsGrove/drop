@@ -20,6 +20,7 @@ import (
 	"github.com/AutumnsGrove/parcel/internal/config"
 	"github.com/AutumnsGrove/parcel/internal/library"
 	"github.com/AutumnsGrove/parcel/internal/server"
+	"github.com/AutumnsGrove/parcel/internal/share"
 	"github.com/AutumnsGrove/parcel/internal/store"
 	"github.com/AutumnsGrove/parcel/internal/update"
 	"github.com/AutumnsGrove/parcel/internal/version"
@@ -69,7 +70,11 @@ func serve(ctx context.Context, cfg config.Config) error {
 	if err != nil {
 		return fmt.Errorf("open embedded app: %w", err)
 	}
-	files, err := library.New(db, cfg.DataDir)
+	var opts []library.Option
+	if cfg.WorkerURL != "" {
+		opts = append(opts, library.WithSharing(share.NewClient(cfg.WorkerURL, cfg.WorkerSecret)))
+	}
+	files, err := library.New(db, cfg.DataDir, opts...)
 	if err != nil {
 		return err
 	}
