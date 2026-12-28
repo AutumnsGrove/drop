@@ -13,6 +13,9 @@ test.beforeEach(async ({ request }) => {
 test('empty: nothing here yet, then an upload appears', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible();
+  // The header carries the app's own icon, not a placeholder.
+  await expect(page.locator('.brand img')).toHaveAttribute('src', '/icon-192.png');
+  await expect(page.locator('.brand img')).toBeVisible();
   await expect(
     page.getByText('Add a file and it waits on your server until you pick it up somewhere else.'),
   ).toBeVisible();

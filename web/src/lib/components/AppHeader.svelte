@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { Droplet, SlidersHorizontal } from '@lucide/svelte';
+  import { SlidersHorizontal } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
 
   // The plain header: wordmark, an optional middle slot (the desktop search), settings.
@@ -9,9 +9,7 @@
 
 <header class={['top', { compact }]}>
   <a class="brand" href={resolve('/')}>
-    <span class="logo">
-      <Droplet size={compact ? 16 : 20} strokeWidth={2} aria-hidden="true" />
-    </span>
+    <img class="logo" src="/icon-192.png" alt="" width="32" height="32" />
     <h1 class="wordmark">parcel</h1>
   </a>
   {#if children}
@@ -40,14 +38,11 @@
   }
 
   .logo {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
+    flex: none;
     width: 32px;
     height: 32px;
     border-radius: 10px;
-    background: var(--raised);
-    color: var(--accent);
   }
 
   .wordmark {

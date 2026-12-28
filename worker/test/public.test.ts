@@ -46,6 +46,9 @@ test('the link page shows the name, size, expiry line and a download link', asyn
 	const html = await res.text();
 	expect(html).toContain('lease-signed.pdf');
 	expect(html).toContain('Available for 6 more days.');
+	// The brand mark is the app's own balloon-and-parcel icon, not the old placeholder drop.
+	expect(html).toContain('M256 36C168 36 112 96 112 170');
+	expect(html).not.toContain('M12 3s6 6.5');
 	expect(html).toContain(`href="/d/${ID}/file"`);
 	expect(html).toContain('Someone shared this with you. Only download files from people you know.');
 });
