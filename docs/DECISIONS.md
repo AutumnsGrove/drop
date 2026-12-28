@@ -20,3 +20,5 @@ Appended, never edited.
 14. 2026-12-28: the total cap is checked inside the writer transaction and the per-file cap is also a CHECK on the row, so the database backs up the code.
 15. 2026-12-28: a Keep for change counts from the moment it is picked, not from upload time.
 16. 2026-12-28: the expiry sweep runs every minute while the server runs, and once at start after the orphan cleanup.
+17. 2026-12-28: the server's flat 30 s read and write timeouts would have cut off any real upload or download, so the two transfer routes slide a 30 s idle deadline forward with every chunk: an active transfer up to the cap finishes, and a stalled client is still cut off.
+18. 2026-12-28: an upload is one multipart POST to `/api/files` with `keep` in the query string; failures are JSON `{"error":"code"}` and every API reply is `no-store`. A download is always `application/octet-stream` with an `attachment` disposition carrying both a plain and an RFC 5987 filename, never the type the uploader claimed. The routes are written down in `docs/API.md`.

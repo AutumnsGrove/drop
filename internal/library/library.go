@@ -350,6 +350,20 @@ func (l *Library) SetKeep(ctx context.Context, id string, keep Keep) (File, erro
 // Used is the sum of every record's size: space is not free until a file is swept.
 func (l *Library) Used(ctx context.Context) (int64, error) { return l.store.UsedBytes(ctx) }
 
+// Now is the clock's current Unix second, the same clock the records were stamped with.
+func (l *Library) Now() int64 { return l.now().Unix() }
+
+// Limits are the two byte caps in force.
+type Limits struct {
+	// MaxFile is the per-file cap.
+	MaxFile int64
+	// Total is the cap on all files together.
+	Total int64
+}
+
+// Limits reports the caps in force, which are the shipped constants unless a test changed them.
+func (l *Library) Limits() Limits { return Limits{MaxFile: l.maxFile, Total: l.total} }
+
 const settingDefaultKeep = "default_keep"
 
 // DefaultKeep is the keep choice new uploads get when they do not pick. A missing or unreadable
