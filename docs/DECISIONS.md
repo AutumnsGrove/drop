@@ -16,3 +16,7 @@ Appended, never edited.
 10. 2026-12-28: the identity lock stays Host and Origin, revisited before real data. The tailnet is the boundary and it is one person's; the guards stop browser tricks and nothing else needs a header.
 11. 2026-12-28: backups (slice 5) are built after the first version and before any real file lands on the box, with a bucket of its own. Files are disposable only until someone uploads one they care about.
 12. 2026-12-28: the first version is three pieces (6a records, 6b API, 6c screen); share links are the slice after, and the sharing mockup frames wait for it.
+13. 2026-12-28: files live on disk as `data/files/<id>`, the id being 128 random bits in lowercase base32; the name the person gave it lives only in the record. An upload stages in `data/files/.incoming`, is fsynced, hard-linked into place so it can never overwrite, the files directory is fsynced too, and only then recorded. A record is deleted before its bytes, and the start-up sweep clears stray files and leftover staged parts.
+14. 2026-12-28: the total cap is checked inside the writer transaction and the per-file cap is also a CHECK on the row, so the database backs up the code.
+15. 2026-12-28: a Keep for change counts from the moment it is picked, not from upload time.
+16. 2026-12-28: the expiry sweep runs every minute while the server runs, and once at start after the orphan cleanup.

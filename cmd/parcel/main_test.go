@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +11,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/AutumnsGrove/parcel/internal/config"
+	"github.com/AutumnsGrove/parcel/internal/store"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -52,5 +58,101 @@ func TestSnapshotAndDoctor(t *testing.T) {
 	}
 	if err := run(t.Context(), []string{"nonsense"}, getenv, &out); err == nil {
 		t.Fatal("an unknown command must fail")
+	}
+}
+
+// serve cleans up and sweeps at start, before the first request is answered with anything else.
+func TestServePreparesFilesAtStart(t *testing.T) {
+	dir := t.TempDir()
+	data := filepath.Join(dir, "data")
+	signal := filepath.Join(dir, "signal")
+
+	db, err := store.Open(t.Context(), filepath.Join(data, "parcel.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	expired := int64(2)
+	if err = db.AddFile(t.Context(), store.File{ID: "expired", Name: "old.txt", Size: 1, CreatedAt: 1, ExpiresAt: &expired}, 100); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	for _, p := range []string{
+		filepath.Join(data, "files", "expired"),
+		filepath.Join(data, "files", "stray"),
+		filepath.Join(data, "files", ".incoming", "upload-1.part"),
+	} {
+		if err = os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+	cfg, err := config.From(env(map[string]string{
+		"PARCEL_ADDR":       addr,
+		"PARCEL_DATA_DIR":   data,
+		"PARCEL_UPDATE_DIR": signal,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+	go func() { served <- serve(ctx, cfg) }()
+
+	waitFor(t, func() bool {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/healthz", nil)
+		if err != nil {
+			return false
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return false
+		}
+		_ = res.Body.Close()
+		return res.StatusCode == http.StatusOK
+	})
+	waitFor(t, func() bool {
+		for _, p := range []string{
+			filepath.Join(data, "files", "expired"),
+			filepath.Join(data, "files", "stray"),
+			filepath.Join(data, "files", ".incoming", "upload-1.part"),
+		} {
+			if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
+				return false
+			}
+		}
+		return true
+	})
+
+	cancel()
+	select {
+	case err := <-served:
+		if err != nil {
+			t.Fatalf("serve: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("serve did not stop on cancel")
+	}
+}
+
+// waitFor polls a condition a goroutine is expected to reach; the deadline keeps a stuck test failing
+// instead of hanging.
+func waitFor(t *testing.T, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatal("condition not met in time")
+		}
+		time.Sleep(2 * time.Millisecond)
 	}
 }
