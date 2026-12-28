@@ -40,16 +40,17 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 | Slice | State |
 |---|---|
 | 0 Skeleton and rules | done |
-| 1 A way in | written, not yet run on the box |
-| 2 Update handshake and image publishing | written, not yet run on the box |
-| 3 Data layer | empty database, snapshot and doctor |
-| 4 Meridian and homelab | snippets and doc written, not installed |
-| 5 Backups | done, `docs/BACKUP.md`; box drill with the deploy |
+| 1 A way in | done, deployed 2026-12-28 |
+| 2 Update handshake and image publishing | done, deployed 2026-12-28 |
+| 3 Data layer | done |
+| 4 Meridian and homelab | done, live 2026-12-28 |
+| 5 Backups | done, live and drilled on the box 2026-12-28 |
 | Mockups | done, `mockups/` |
 | 6a Files and their records | done |
 | 6b The files API | done |
 | 6c The files screen | done |
 | 6d Share links | done |
+| R Release | done, `v1.0.0` on `4b069ed` |
 
 ## First version pieces
 - 6a Files and their records: migration for the `files` table, a writer and a reader pool, the library on
@@ -66,5 +67,3 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 
 ## Open
 - A share link is unlisted, not private. Say so where it is made, and expire the R2 copy too.
-- Slice 5's bucket and scoped token exist and the drill passed from the Mac; the real box drill happens
-  with the box deploy.
