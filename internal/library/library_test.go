@@ -548,3 +548,45 @@ func TestUploadCancelledMidStream(t *testing.T) {
 		t.Fatalf("staging left behind: %v", staged)
 	}
 }
+
+// Run sweeps once at start, before the first ticker tick (D16).
+func TestRunSweepsAtStart(t *testing.T) {
+	r := newRig(t)
+	short, err := upload(t, r.lib, "short.txt", "x", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.now = r.now.Add(2 * 24 * time.Hour)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		r.lib.Run(ctx, time.Hour)
+	}()
+	waitFor(t, func() bool {
+		ids, _ := r.st.FileIDs(t.Context())
+		return len(ids) == 0
+	})
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Run did not stop when cancelled")
+	}
+	if _, err := os.Stat(filepath.Join(r.dir, "files", short.ID)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expired bytes still there: %v", err)
+	}
+}
+
+// waitFor polls a condition a goroutine is expected to reach; the deadline keeps a stuck test failing
+// instead of hanging.
+func waitFor(t *testing.T, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatal("condition not met in time")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}

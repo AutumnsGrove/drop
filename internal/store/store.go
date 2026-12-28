@@ -201,6 +201,22 @@ func (s *Store) DeleteFile(ctx context.Context, id string) error {
 	return s.exec(ctx, `DELETE FROM files WHERE id = ?`, id)
 }
 
+// DeleteExpiredFile removes a file's record only if it is still expired at now, and reports whether a
+// row went. A sweep that listed the id a moment ago must not delete a file whose keep choice was
+// pushed out in between.
+func (s *Store) DeleteExpiredFile(ctx context.Context, id string, now int64) (bool, error) {
+	res, err := s.w.ExecContext(ctx,
+		`DELETE FROM files WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?`, id, now)
+	if err != nil {
+		return false, fmt.Errorf("delete expired file: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("delete expired file: %w", err)
+	}
+	return n > 0, nil
+}
+
 // FileIDs is every record's id, for the start-up orphan sweep.
 func (s *Store) FileIDs(ctx context.Context) (map[string]bool, error) {
 	rows, err := s.r.QueryContext(ctx, `SELECT id FROM files`)

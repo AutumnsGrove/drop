@@ -152,3 +152,39 @@ func TestSettingRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteExpiredFileOnlyTakesExpiredRows(t *testing.T) {
+	s := open(t)
+	ctx := t.Context()
+	for _, f := range []store.File{
+		{ID: "gone", Name: "gone", Size: 1, CreatedAt: 1, ExpiresAt: at(100)},
+		{ID: "kept", Name: "kept", Size: 1, CreatedAt: 2},
+		{ID: "later", Name: "later", Size: 1, CreatedAt: 3, ExpiresAt: at(500)},
+	} {
+		if err := s.AddFile(ctx, f, 1000); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if gone, err := s.DeleteExpiredFile(ctx, "gone", 100); err != nil || !gone {
+		t.Fatalf("expired delete %v %v", gone, err)
+	}
+	if gone, err := s.DeleteExpiredFile(ctx, "gone", 100); err != nil || gone {
+		t.Fatalf("second delete %v %v", gone, err)
+	}
+	// A keep change pushed the expiry out after a sweep listed the id: the row must stay.
+	if gone, err := s.DeleteExpiredFile(ctx, "later", 499); err != nil || gone {
+		t.Fatalf("not yet expired %v %v", gone, err)
+	}
+	if gone, err := s.DeleteExpiredFile(ctx, "kept", 10_000); err != nil || gone {
+		t.Fatalf("kept forever %v %v", gone, err)
+	}
+	if _, err := s.GetFile(ctx, "later", 499); err != nil {
+		t.Fatalf("row deleted early: %v", err)
+	}
+	if _, err := s.GetFile(ctx, "kept", 10_000); err != nil {
+		t.Fatalf("kept row deleted: %v", err)
+	}
+	if gone, err := s.DeleteExpiredFile(ctx, "later", 500); err != nil || !gone {
+		t.Fatalf("expired at last %v %v", gone, err)
+	}
+}

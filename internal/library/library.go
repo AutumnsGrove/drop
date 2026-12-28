@@ -269,6 +269,12 @@ func (l *Library) publish(ctx context.Context, staged, name string, size int64, 
 		return File{}, fmt.Errorf("place upload: %w", err)
 	}
 	_ = os.Remove(staged)
+	// The link is a directory entry of its own: sync the files directory before the record commits,
+	// or a power cut can keep the record and lose the doorway to its bytes.
+	if err := syncDir(l.files); err != nil {
+		_ = os.Remove(final)
+		return File{}, fmt.Errorf("sync files directory: %w", err)
+	}
 	now := l.now()
 	rec := File{ID: id, Name: name, Size: size, AddedAt: now.Unix(), ExpiresAt: keep.Expiry(now)}
 	if err := l.store.AddFile(ctx, storeRow(rec), l.total); err != nil {
@@ -368,9 +374,11 @@ func (l *Library) SetDefaultKeep(ctx context.Context, keep Keep) error {
 }
 
 // Sweep deletes files whose time is up: the record first, then the bytes, so a crash between the
-// two leaves an orphan rather than a ghost record. It returns how many were removed.
+// two leaves an orphan rather than a ghost record. The delete only takes a row that is still expired,
+// so a keep change made in between keeps its file. It returns how many were removed.
 func (l *Library) Sweep(ctx context.Context) (int, error) {
-	ids, err := l.store.ExpiredFileIDs(ctx, l.now().Unix())
+	now := l.now().Unix()
+	ids, err := l.store.ExpiredFileIDs(ctx, now)
 	if err != nil {
 		return 0, err
 	}
@@ -380,11 +388,12 @@ func (l *Library) Sweep(ctx context.Context) (int, error) {
 		if err := ctx.Err(); err != nil {
 			return removed, err
 		}
-		if err := l.store.DeleteFile(ctx, id); err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				continue
-			}
+		gone, err := l.store.DeleteExpiredFile(ctx, id, now)
+		if err != nil {
 			firstErr = errors.Join(firstErr, err)
+			continue
+		}
+		if !gone {
 			continue
 		}
 		if err := os.Remove(l.path(id)); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -426,8 +435,10 @@ func (l *Library) CleanOrphans(ctx context.Context) error {
 	return nil
 }
 
-// Run sweeps every interval until ctx is done. Start it in a goroutine.
+// Run sweeps once now, then every interval until ctx is done (D16). Start it in a goroutine after
+// CleanOrphans.
 func (l *Library) Run(ctx context.Context, every time.Duration) {
+	l.sweepAndLog(ctx)
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
@@ -435,18 +446,32 @@ func (l *Library) Run(ctx context.Context, every time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			n, err := l.Sweep(ctx)
-			if err != nil {
-				slog.Error("sweep files", "err", err)
-			}
-			if n > 0 {
-				slog.Info("expired files removed", "count", n)
-			}
+			l.sweepAndLog(ctx)
 		}
 	}
 }
 
+func (l *Library) sweepAndLog(ctx context.Context) {
+	n, err := l.Sweep(ctx)
+	if err != nil {
+		slog.Error("sweep files", "err", err)
+	}
+	if n > 0 {
+		slog.Info("expired files removed", "count", n)
+	}
+}
+
 func (l *Library) path(id string) string { return filepath.Join(l.files, id) }
+
+// syncDir flushes a directory's entries (a link or a remove) to disk.
+func syncDir(path string) error {
+	d, err := os.Open(path) //nolint:gosec // our own data directory
+	if err != nil {
+		return err
+	}
+	err = errors.Join(d.Sync(), d.Close())
+	return err
+}
 
 func file(r store.File) File {
 	return File{ID: r.ID, Name: r.Name, Size: r.Size, AddedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt}
