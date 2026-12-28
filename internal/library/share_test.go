@@ -1,6 +1,7 @@
 package library_test
 
 import (
+	"context"
 	"crypto/pbkdf2"
 	"crypto/sha256"
 	"encoding/base64"
@@ -24,16 +25,18 @@ const workerSecret = "test-secret"
 // fakeWorker stands in for the share Worker: it checks every signature, keeps records and bytes
 // in memory, and can be told to fail.
 type fakeWorker struct {
-	t           *testing.T
-	mu          sync.Mutex
-	meta        map[string][]byte
-	files       map[string][]byte
-	deletes     []string
-	metaPuts    int
-	filePuts    int
-	failMeta    bool
-	failFile    bool
-	failDelete  bool
+	t          *testing.T
+	mu         sync.Mutex
+	meta       map[string][]byte
+	files      map[string][]byte
+	deletes    []string
+	metaPuts   int
+	filePuts   int
+	failMeta   bool
+	failFile   bool
+	failDelete bool
+	// onMetaPut runs once on the next record upload, before it is refused.
+	onMetaPut   func()
 	client      *share.Client
 	lastMetaSHA string
 }
@@ -83,6 +86,13 @@ func (f *fakeWorker) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodPut && len(parts) == 3:
 		f.metaPuts++
+		if f.onMetaPut != nil {
+			hook := f.onMetaPut
+			f.onMetaPut = nil
+			hook()
+			http.Error(w, "down", http.StatusInternalServerError)
+			return
+		}
 		if f.failMeta {
 			http.Error(w, "down", http.StatusInternalServerError)
 			return
@@ -342,6 +352,10 @@ func TestSetKeepUpdatesTheSharedExpiry(t *testing.T) {
 	if int64(meta["expires"].(float64)) != *updated.ExpiresAt {
 		t.Fatalf("Worker expiry %v, file expiry %v", meta["expires"], *updated.ExpiresAt)
 	}
+	// The record comes back carrying the share, so the screen keeps its link and chip.
+	if updated.Share == nil || updated.Share.ID != info.ID || updated.Share.URL != info.URL {
+		t.Fatalf("set keep response lost the share: %+v", updated)
+	}
 	// A Worker that refuses the update leaves the local keep as it was.
 	fw.failMeta = true
 	if _, err := r.lib.SetKeep(t.Context(), rec.ID, library.KeepDay); !errors.Is(err, share.ErrWorker) {
@@ -350,6 +364,20 @@ func TestSetKeepUpdatesTheSharedExpiry(t *testing.T) {
 	list, _ := r.lib.List(t.Context())
 	if list[0].ExpiresAt == nil || *list[0].ExpiresAt != *updated.ExpiresAt {
 		t.Fatalf("keep changed despite the failed sync: %+v", list[0])
+	}
+	// Even when the request context is cancelled while the Worker call is in flight, the local
+	// expiry still rolls back (the rollback must not use the dead context).
+	fw.failMeta = false
+	canceled, cancel := context.WithCancel(t.Context())
+	fw.mu.Lock()
+	fw.onMetaPut = cancel
+	fw.mu.Unlock()
+	if _, err := r.lib.SetKeep(canceled, rec.ID, library.KeepDay); !errors.Is(err, share.ErrWorker) {
+		t.Fatalf("set keep cancelled mid-update: %v", err)
+	}
+	list, _ = r.lib.List(t.Context())
+	if list[0].ExpiresAt == nil || *list[0].ExpiresAt != *updated.ExpiresAt {
+		t.Fatalf("keep changed on a cancelled request: %+v", list[0])
 	}
 }
 

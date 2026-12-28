@@ -366,6 +366,16 @@ func (l *Library) SetKeep(ctx context.Context, id string, keep Keep) (File, erro
 	if err != nil {
 		return File{}, err
 	}
+	// A shared link expires with its file, so the Worker's copy of the record follows the change.
+	// Look it up before touching anything: a lookup error must leave the expiry alone.
+	sh, shareErr := l.store.GetShareByFile(ctx, id)
+	shared := shareErr == nil
+	if shared && l.client == nil {
+		return File{}, ErrSharingOff
+	}
+	if shareErr != nil && !errors.Is(shareErr, store.ErrNotFound) {
+		return File{}, shareErr
+	}
 	at := keep.Expiry(now)
 	old := row.ExpiresAt
 	if serr := l.store.SetExpiry(ctx, row.ID, at); serr != nil {
@@ -376,24 +386,18 @@ func (l *Library) SetKeep(ctx context.Context, id string, keep Keep) (File, erro
 	}
 	row.ExpiresAt = at
 	rec := file(row)
-	// A shared link expires with its file, so the Worker's copy of the record follows the change.
-	sh, err := l.store.GetShareByFile(ctx, id)
-	switch {
-	case err == nil:
-		if l.client == nil {
-			if rerr := l.store.SetExpiry(ctx, row.ID, old); rerr != nil {
-				slog.Error("restore expiry", "err", rerr)
-			}
-			return File{}, ErrSharingOff
-		}
+	if shared {
+		info := l.shareInfo(sh)
+		rec.Share = &info
 		if perr := l.putMeta(ctx, sh.ID, rec, sh.CreatedAt, linkPasswordOf(sh)); perr != nil {
-			if rerr := l.store.SetExpiry(ctx, row.ID, old); rerr != nil {
+			// The request may have been cancelled mid-call; the rollback must still happen.
+			rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), metaTimeout)
+			defer cancel()
+			if rerr := l.store.SetExpiry(rollbackCtx, row.ID, old); rerr != nil {
 				slog.Error("restore expiry", "err", rerr)
 			}
 			return File{}, perr
 		}
-	case !errors.Is(err, store.ErrNotFound):
-		return File{}, err
 	}
 	return rec, nil
 }

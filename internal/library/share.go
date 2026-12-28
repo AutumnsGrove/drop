@@ -185,11 +185,14 @@ func (l *Library) SetSharePassword(ctx context.Context, fileID, password string)
 	if err := l.putMeta(ctx, sh.ID, file(row), sh.CreatedAt, passwordOf(salt, hash, iterations)); err != nil {
 		return ShareInfo{}, err
 	}
-	if err := l.store.SetSharePassword(ctx, fileID, salt, hash, iterations); err != nil {
-		if restoreErr := l.putMeta(ctx, sh.ID, file(row), sh.CreatedAt, oldMeta); restoreErr != nil {
+	if serr := l.store.SetSharePassword(ctx, fileID, salt, hash, iterations); serr != nil {
+		// Restore even if the request context that triggered this failure is already done.
+		restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), metaTimeout)
+		defer cancel()
+		if restoreErr := l.putMeta(restoreCtx, sh.ID, file(row), sh.CreatedAt, oldMeta); restoreErr != nil {
 			slog.Error("restore share record", "err", restoreErr)
 		}
-		return ShareInfo{}, err
+		return ShareInfo{}, serr
 	}
 	sh.PasswordSalt, sh.PasswordHash, sh.PasswordIterations = salt, hash, iterations
 	return l.shareInfo(sh), nil
