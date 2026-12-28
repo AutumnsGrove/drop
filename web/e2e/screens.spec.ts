@@ -144,7 +144,10 @@ test('uploading: a progress row with Stop while it runs', async ({ page }) => {
   await expect(page.getByRole('link', { name: /garden-timelapse\.mov/ })).toBeVisible();
 });
 
-test('uploading: Stop cancels it and leaves nothing behind', async ({ page, request }) => {
+test('uploading: Stop cancels it, and anything queued behind it, leaving nothing', async ({
+  page,
+  request,
+}) => {
   await page.goto('/');
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
@@ -154,7 +157,8 @@ test('uploading: Stop cancels it and leaves nothing behind', async ({ page, requ
     await route.abort().catch(() => undefined);
   });
 
-  await page.locator('input[type=file]').setInputFiles({
+  const input = page.locator('input[type=file]');
+  await input.setInputFiles({
     name: 'stop-me.bin',
     mimeType: 'application/octet-stream',
     buffer: Buffer.alloc(32 * 1024, 2),
@@ -162,6 +166,14 @@ test('uploading: Stop cancels it and leaves nothing behind', async ({ page, requ
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
   const progress = await page.getByRole('progressbar').getAttribute('aria-valuenow');
   expect(Number(progress)).toBeGreaterThanOrEqual(0);
+
+  // A second pick waits its turn; Stop drops it along with the upload in flight.
+  await input.setInputFiles({
+    name: 'queued-behind.bin',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.alloc(8 * 1024, 3),
+  });
+  await expect(page.getByText('queued-behind.bin')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect(page.getByRole('progressbar')).toHaveCount(0);
@@ -171,6 +183,50 @@ test('uploading: Stop cancels it and leaves nothing behind', async ({ page, requ
   const res = await request.get('/api/files');
   expect(((await res.json()) as { files: unknown[] }).files).toHaveLength(0);
   await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible();
+});
+
+test('uploading: a second file waits its turn behind the first and both land', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let posts = 0;
+  await page.route('**/api/files', async (route) => {
+    if (route.request().method() === 'POST') {
+      posts += 1;
+      if (posts === 1) await gate;
+    }
+    await route.continue();
+  });
+
+  const input = page.locator('input[type=file]');
+  await input.setInputFiles({
+    name: 'first-file.bin',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.alloc(16 * 1024, 1),
+  });
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await input.setInputFiles({
+    name: 'second-file.bin',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.alloc(8 * 1024, 2),
+  });
+
+  // Exactly one row and one request while the first is held; the second is still queued.
+  await expect(page.getByText('first-file.bin')).toBeVisible();
+  await expect(page.getByText('second-file.bin')).toHaveCount(0);
+  await expect(page.getByRole('progressbar')).toHaveCount(1);
+  expect(posts).toBe(1);
+
+  release();
+  await expect(page.getByRole('link', { name: /first-file\.bin/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /second-file\.bin/ })).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+  expect(posts).toBe(2);
+  const res = await request.get('/api/files');
+  expect(((await res.json()) as { files: unknown[] }).files).toHaveLength(2);
 });
 
 test('too big: a file over 2 GB is refused before it leaves the browser', async ({ page }) => {
@@ -209,6 +265,31 @@ test('settings: default keep, space, updates and back', async ({ page, request }
     'aria-pressed',
     'true',
   );
+  // A change that fails says so on this screen, and the old choice stays selected.
+  await page.route('**/api/settings', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: '{"error":"failed"}',
+      });
+    } else {
+      await route.continue();
+    }
+  });
+  await chips.getByRole('button', { name: '1 day' }).click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('That did not work');
+  await expect(alert).toContainText('That change did not save. Try again.');
+  await expect(chips.getByRole('button', { name: '30 days' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expectAccessible(page);
+  await page.unroute('**/api/settings');
+  await alert.getByRole('button', { name: 'OK' }).click();
+  await expect(alert).toHaveCount(0);
+
   await expect(page.getByText(/5 B of 35 GB used\. 2 GB per file\./)).toBeVisible();
   await expect(page.getByText('You have the newest version.')).toBeVisible();
   await expect(page.getByText(/^Build /)).toBeVisible();

@@ -3,6 +3,7 @@
   import { version } from '$app/env';
   import { resolve } from '$app/paths';
   import type { Keep } from '../../lib/api';
+  import AlertCard from '../../lib/components/AlertCard.svelte';
   import AppHeader from '../../lib/components/AppHeader.svelte';
   import { bytes, KEEP_CHOICES } from '../../lib/format';
   import { app } from '../../lib/state.svelte';
@@ -34,6 +35,8 @@
         <ArrowLeft size={16} strokeWidth={1.7} aria-hidden="true" />Files
       </a>
       <h2 class="title">Settings</h2>
+
+      <AlertCard />
 
       <section class="group" aria-labelledby="default-keep">
         <h3 id="default-keep">New files are kept for</h3>

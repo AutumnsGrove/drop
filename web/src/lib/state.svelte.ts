@@ -23,7 +23,7 @@ export type Alert =
   | { kind: 'full' }
   | { kind: 'failed'; message: string };
 
-export type Job = { name: string; loaded: number; total: number; stop: () => void };
+export type Job = { ticket: number; name: string; loaded: number; total: number; stop: () => void };
 
 class App {
   files = $state<FileRecord[]>([]);
@@ -42,6 +42,11 @@ class App {
   dragCount = $state(0);
   clock = $state(Date.now());
   skew = 0;
+  // Uploads run one at a time, in order: picking or dropping more files queues them behind the one
+  // in flight, so there is always exactly one job row and Stop always means the current upload.
+  private queue: File[] = [];
+  private draining = false;
+  private ticket = 0;
 
   /** Unix seconds on the server's clock, so expiry words do not depend on the phone's time. */
   now = $derived(Math.floor(this.clock / 1000));
@@ -102,49 +107,73 @@ class App {
   }
 
   upload(picked: FileList | File[]) {
-    return this.runUpload(Array.from(picked));
+    if (!this.draining) this.alert = null;
+    this.queue.push(...Array.from(picked));
+    void this.drain();
   }
 
-  private async runUpload(batch: File[]) {
-    this.alert = null;
-    for (const file of batch) {
-      const s = this.settings;
-      if (s && file.size > s.maxFileBytes) {
-        this.alert = { kind: 'big', name: file.name, size: file.size };
-        return;
-      }
-      if (s && s.usedBytes + file.size > s.totalBytes) {
-        this.alert = { kind: 'full' };
-        return;
-      }
-      const handle = uploadFile(file, '', (loaded) => {
-        if (this.job && this.job.name === file.name) this.job.loaded = loaded;
-      });
-      this.job = { name: file.name, loaded: 0, total: file.size, stop: () => handle.abort() };
-      try {
-        await handle.promise;
-      } catch (err) {
-        this.job = null;
-        if (err instanceof ApiError && err.code === 'aborted') return;
-        if (err instanceof ApiError && err.code === 'too_large') {
-          this.alert = { kind: 'big', name: file.name, size: file.size };
-        } else if (err instanceof ApiError && err.code === 'full') {
-          this.alert = { kind: 'full' };
-        } else {
-          this.alert = { kind: 'failed', message: 'That upload did not finish. Try again.' };
+  private async drain() {
+    if (this.draining) return;
+    this.draining = true;
+    try {
+      while (this.queue.length > 0) {
+        const file = this.queue.shift();
+        if (!file) break;
+        const stop = await this.uploadOne(file);
+        if (stop) {
+          this.queue = [];
+          return;
         }
-        return;
       }
+    } finally {
       this.job = null;
-      try {
-        await this.refresh();
-      } catch {
-        // the file landed; the next load catches the list up
-      }
+      this.draining = false;
     }
   }
 
+  // One file at a time. Returns true when the queue should stop: Stop was pressed, or a file was
+  // refused and the alert explains why.
+  private async uploadOne(file: File): Promise<boolean> {
+    const settings = this.settings;
+    if (settings && file.size > settings.maxFileBytes) {
+      this.alert = { kind: 'big', name: file.name, size: file.size };
+      return true;
+    }
+    if (settings && settings.usedBytes + file.size > settings.totalBytes) {
+      this.alert = { kind: 'full' };
+      return true;
+    }
+    const ticket = ++this.ticket;
+    const handle = uploadFile(file, '', (loaded) => {
+      if (this.job?.ticket === ticket) this.job.loaded = loaded;
+    });
+    this.job = { ticket, name: file.name, loaded: 0, total: file.size, stop: () => handle.abort() };
+    try {
+      await handle.promise;
+    } catch (err) {
+      this.job = null;
+      if (err instanceof ApiError && err.code === 'aborted') return true;
+      if (err instanceof ApiError && err.code === 'too_large') {
+        this.alert = { kind: 'big', name: file.name, size: file.size };
+      } else if (err instanceof ApiError && err.code === 'full') {
+        this.alert = { kind: 'full' };
+      } else {
+        this.alert = { kind: 'failed', message: 'That upload did not finish. Try again.' };
+      }
+      return true;
+    }
+    this.job = null;
+    try {
+      await this.refresh();
+    } catch {
+      // the file landed; the next load catches the list up
+    }
+    return false;
+  }
+
+  // Stop cancels the upload in flight and drops anything still queued behind it.
   stopUpload() {
+    this.queue = [];
     this.job?.stop();
   }
 
