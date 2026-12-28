@@ -1,1 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" fill="#2f9bd6"/><g transform="translate(256 256) scale(1) translate(-256 -256)"><path d="M256 96C256 96 140 232 140 312a116 116 0 0 0 232 0C372 232 256 96 256 96Z" fill="#fff"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#0b1118"/>
+  <g transform="translate(256 256) scale(1) translate(-256 -256)">
+    <!-- stars -->
+    <g fill="#fdf6e3">
+    <path d="M78 78Q82.0 92.0 96 96Q82.0 100.0 78 114Q74.0 100.0 60 96Q74.0 92.0 78 78Z"/>
+    <path d="M436 137Q438.9 147.1 449 150Q438.9 152.9 436 163Q433.1 152.9 423 150Q433.1 147.1 436 137Z"/>
+    <path d="M92 289Q94.4 297.6 103 300Q94.4 302.4 92 311Q89.6 302.4 81 300Q89.6 297.6 92 289Z"/>
+    </g>
+    <!-- town: runs past the canvas so the maskable scale still bleeds -->
+    <path fill="#22344a" d="M-80 640V436H-10L58 394L116 436V466H158V430H196V458L232 434L268 458V472H314V442H342V448H368L424 406L480 448V430H592V640Z"/>
+    <g fill="#f4c877">
+      <rect x="94" y="446" width="24" height="26" rx="3"/>
+      <rect x="394" y="456" width="24" height="26" rx="3"/>
+    </g>
+    <!-- balloon -->
+    <path fill="#f07c5a" d="M256 36C168 36 112 96 112 170C112 238 180 288 232 306H280C332 288 400 238 400 170C400 96 344 36 256 36Z"/>
+    <path fill="#f9c9a0" d="M256 36C214 36 192 96 192 170C192 238 222 288 240 306H272C290 288 320 238 320 170C320 96 298 36 256 36Z"/>
+    <rect x="228" y="302" width="56" height="14" rx="7" fill="#f07c5a"/>
+    <path d="M236 314L196 362M276 314L316 362" stroke="#fdf6e3" stroke-width="9" stroke-linecap="round" fill="none"/>
+    <!-- parcel -->
+    <rect x="172" y="354" width="168" height="124" rx="12" fill="#c99a66"/>
+    <rect x="172" y="354" width="168" height="30" rx="12" fill="#dcb27f"/>
+    <path fill="#62b6f0" d="M244 354h24v56h72v22h-72v46h-24v-46h-72v-22h72Z"/>
+  </g>
+</svg>
