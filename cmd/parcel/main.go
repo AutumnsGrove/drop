@@ -162,9 +162,9 @@ func snapshot(ctx context.Context, cfg config.Config, args []string, out io.Writ
 	if err != nil {
 		return err
 	}
-	if err := db.Snapshot(ctx, dest); err != nil {
+	if serr := db.Snapshot(ctx, dest); serr != nil {
 		_ = db.Close()
-		return err
+		return serr
 	}
 	_ = db.Close()
 	c, err := store.Verify(ctx, dest)
@@ -237,7 +237,7 @@ func backupHeartbeat(dataDir string) (at time.Time, ok bool, err error) {
 		return time.Time{}, false, nil
 	}
 	if err != nil {
-		return time.Time{}, false, fmt.Errorf("%v: check the data directory", err)
+		return time.Time{}, false, fmt.Errorf("read heartbeat: %w; check the data directory", err)
 	}
 	at, err = time.Parse(time.RFC3339, strings.TrimSpace(string(raw)))
 	if err != nil {
