@@ -11,7 +11,7 @@ reviews pull requests and needs its API key secret.
   suite in workerd (`worker/`).
 - `e2e`: installs Chromium and WebKit and the Worker's dependencies, then `make e2e` against the real
   binary on a scratch data directory, with the real Worker running locally beside it.
-- `guard`: gitleaks, `scripts/guard.sh` and the update watcher tests.
+- `guard`: gitleaks, `scripts/guard.sh`, the update watcher tests and the backup script tests.
 
 Public repo, public logs: synthetic data only. Actions are pinned by commit SHA.
 

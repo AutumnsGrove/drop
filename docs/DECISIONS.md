@@ -54,3 +54,26 @@ Appended, never edited.
     for `cf deploy` (from `cf migrate`). Every Cloudflare step for this slice (the R2 bucket, the
     deploy, the signing secret, the cron trigger) went through the `cf` CLI. The server-side URL and
     secret are kept out of the repo and the image until the box deploy.
+32. 2026-12-28: slice 5 backups go to Parcel's own R2 bucket `parcel-backups` through the `r2parcel`
+    rclone remote, with a bucket-scoped read/write token created with `cf` (D11, house 8.5). The
+    bucket is plain R2 (no client-side crypt, like Harbor and Glimmer); the credentials live only in
+    the deploy user's rclone config, never in the repo, image or `.env`.
+33. 2026-12-28: a nightly backup is a verified database snapshot (`parcel-YYYY-MM-DD.db`, the newest 30
+    kept locally and in R2) plus a mirror of the live library (`files/<id>`; immutable ids upload once).
+    Deleted or expired files leave the mirror the same night, after the new snapshot verified, so the
+    backup never resurrects a dropped file. `rclone sync` is never used. Guards refuse a missing data
+    directory or a database naming files while `data/files` is empty. Share copies in the
+    `parcel-share` bucket are not part of the backup.
+34. 2026-12-28: the snapshot comes from the app's own `parcel snapshot -out backups/nightly.db`
+    (VACUUM INTO, then opened and integrity-checked) and `parcel verify <db>` checks a file and prints
+    the record counts. Files upload before the snapshot, the snapshot is read back and compared by
+    SHA-256, and only then do remote retention and the mirror prune run. The heartbeat is
+    `data/backups/heartbeat`; `doctor` warns when none has run yet and fails when it is older than 48 h.
+35. 2026-12-28: `parcel-backup.timer` runs at 04:40 local with up to 10 minutes jitter and
+    `Persistent=true`; `deploy/install.sh` installs and enables both backup units. The service gets an
+    8-hour budget so the first run can seed up to the 35 GB cap at the box's uplink.
+    `PARCEL_BACKUP_REMOTE` defaults to `r2parcel:parcel-backups`.
+36. 2026-12-28: the restore drill ran on the Mac against the real `parcel-backups` bucket with the app
+    binary on a scratch data directory and real rclone: backup, restore into an empty directory with
+    matching counts and SHA-256 manifests, and the mirror prune, recorded in `docs/BACKUP.md`. The box
+    drill runs with the box deploy.

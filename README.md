@@ -9,8 +9,8 @@ Put a file on your own server and share it for a while.
 </div>
 
 **Status:** the first version: upload, list, download, delete, keep and expiry, on a phone and on a
-computer, plus share links through a small Cloudflare Worker with an optional password. Backups and
-the box deploy are the slices after; see [PLAN.md](PLAN.md).
+computer; share links through a small Cloudflare Worker with an optional password; nightly backups to
+Parcel's own R2 bucket (`docs/BACKUP.md`). The box deploy is the slice after; see [PLAN.md](PLAN.md).
 
 ## Run it
 
@@ -32,6 +32,7 @@ library 35 GB ([DECISIONS.md](docs/DECISIONS.md) 9); a new file is kept 7 days u
 | `PARCEL_FRAME_ORIGINS` | none | who may frame it, such as Atrium |
 | `PARCEL_WORKER_URL` | none | the share Worker, https (http only on loopback for development) |
 | `PARCEL_WORKER_SECRET` | none | the Worker's signing secret; set both or neither |
+| `PARCEL_BACKUP_REMOTE` | `r2parcel:parcel-backups` | the rclone remote and bucket for nightly backups |
 
 ## Layout
 | Path | What |
@@ -40,7 +41,7 @@ library 35 GB ([DECISIONS.md](docs/DECISIONS.md) 9); a new file is kept 7 days u
 | `worker/` | the Cloudflare share Worker: signed uploads, R2, link pages, a password check and expiry |
 | `web/` | the SvelteKit app, with the fonts and icons bundled into the build |
 | `web/e2e/` | Playwright with axe: each mockup frame as a named state, against the real Worker |
-| `deploy/` | install script, update watcher, Meridian snippets |
+| `deploy/` | install script, update watcher, nightly backup (`deploy/backup/`), Meridian snippets |
 
 ## Check it
     make check
