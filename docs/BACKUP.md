@@ -126,9 +126,9 @@ service once).
 
 ## Restore drill record
 
-**Drilled 2026-12-28** against the real `parcel-backups` bucket, from the Mac (the box is not deployed
-yet): a scratch data directory driven by the real app binary (a thin `docker compose exec` shim
-called it) and the real `rclone`, with synthetic files only.
+**Drilled 2026-12-28** against the real `parcel-backups` bucket, first from the Mac before the box
+deploy (a scratch data directory driven by the real app binary through a thin `docker compose exec`
+shim, and the real `rclone`) and then **on the box** the day it deployed, with synthetic files only.
 
 - Took a fresh backup: `backup ok: parcel-2026-12-28.db (36K), 3 file record(s), 3 file(s) in the
   snapshot, 0 old snapshot(s) removed, 0 deleted file(s) removed from the backup, 0 old local
@@ -145,5 +145,16 @@ called it) and the real `rclone`, with synthetic files only.
 - `doctor` on the scratch copy printed `ok backup heartbeat (last backup 0s ago)`.
 - Re-run after the snapshot-id change (D37): the same counts, and the mirror kept a file deleted
   mid-copy because the snapshot named it (covered by the test suite too).
-- The drill's objects were purged from the bucket afterwards; it starts empty for the box install.
-  The real box drill runs with the box deploy (slice 1/2/4).
+- The Mac drill's objects were purged from the bucket afterwards, so it started empty for the box
+  install.
+
+**Box drill, 2026-12-28 (passed):** on the potato with the deployed `r48.2945ad2` image and real
+`parcel-backup.service`, three synthetic files (620 B, 42 B, 512 KiB) uploaded through the API and the
+first backup written: `backup ok: parcel-2026-12-28.db (36K), 3 file record(s), 3 file(s) in the
+snapshot…`; R2 held `db/parcel-2026-12-28.db` and the three `files/` ids. Restoring from R2 into an
+empty directory gave `verify` → `ok: 3 file(s), 0 share(s)`, SHA-256 manifests identical to live, and a
+scratch container on the restored copy answered `/api/files` with the live list and byte-identical
+downloads for all three; `doctor` printed `ok backup heartbeat (last backup 0s ago)`. Deleting the three
+synthetic files and re-running the backup gave `0 file record(s), 0 file(s) in the snapshot, 3 deleted
+file(s) removed from the backup`; the bucket now holds the clean `parcel-2026-12-28.db` (0 records) and
+an empty `files/` prefix. Scratch directory and seeds were removed.

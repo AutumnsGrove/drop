@@ -89,3 +89,6 @@ Appended, never edited.
     commit; release notes state what Parcel does and does not do. Slices 1, 2, 4 and 5 were deployed and
     drilled on the potato the same day, with the Meridian tile (the app's own icon, after Outpost), all
     four controls and the post-boot health checks live.
+39. 2026-12-28: the real box restore drill left pending in D36 ran the same day the box deployed, on the
+    potato against the real `parcel-backups` bucket (three synthetic files, counts and manifests matched,
+    mirror prune verified, synthetic files removed afterwards); `docs/BACKUP.md` records both drills.

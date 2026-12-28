@@ -67,5 +67,3 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 
 ## Open
 - A share link is unlisted, not private. Say so where it is made, and expire the R2 copy too.
-- Slice 5's bucket and scoped token exist and the drill passed from the Mac; the real box drill happens
-  with the box deploy.
