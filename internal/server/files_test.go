@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -205,6 +206,9 @@ func TestFilesHappyRoute(t *testing.T) {
 	// Delete, then every door is shut.
 	if w = r.do(t, http.MethodDelete, "/api/files/"+f.ID, nil, ""); w.Code != http.StatusNoContent {
 		t.Fatalf("delete %d %s", w.Code, w.Body)
+	}
+	if got := w.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("delete Cache-Control = %q, want no-store", got)
 	}
 	if w = r.do(t, http.MethodGet, "/api/files/"+f.ID+"/download", nil, ""); w.Code != http.StatusNotFound || errorCode(t, w) != "not_found" {
 		t.Fatalf("download gone %d %s", w.Code, w.Body)
@@ -418,5 +422,58 @@ func TestTransferDeadlinesSlidePerChunk(t *testing.T) {
 	}
 	if down.writes < 3 { // one before the headers and at least one per chunk
 		t.Errorf("write deadline slid %d times", down.writes)
+	}
+}
+
+// diesAfter hands out its bytes and then fails the way a stalled connection's read deadline does.
+type diesAfter struct {
+	data []byte
+	err  error
+}
+
+func (d *diesAfter) Read(p []byte) (int, error) {
+	if len(d.data) == 0 {
+		return 0, d.err
+	}
+	n := copy(p, d.data)
+	d.data = d.data[n:]
+	return n, nil
+}
+
+// A stalled upload is a 408, not a 500, and leaves nothing staged.
+func TestUploadStalledMidFileIsATimeout(t *testing.T) {
+	r := newFilesRig(t)
+	payload, ct := multipartBody(t, "file", "slow.bin", bytes.Repeat([]byte("x"), 4096))
+	half := payload.Bytes()[:payload.Len()/2]
+	body := &diesAfter{data: half, err: &net.OpError{Op: "read", Err: os.ErrDeadlineExceeded}}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/files", body)
+	req.Host = apiHost
+	req.Header.Set("Content-Type", ct)
+	req.Header.Set("Origin", "https://"+apiHost)
+	w := httptest.NewRecorder()
+	r.handler.ServeHTTP(w, req)
+	if w.Code != http.StatusRequestTimeout || errorCode(t, w) != "timeout" {
+		t.Fatalf("stalled upload %d %s", w.Code, w.Body)
+	}
+	if staged, _ := os.ReadDir(filepath.Join(r.dir, "files", ".incoming")); len(staged) != 0 {
+		t.Fatalf("staging left behind: %v", staged)
+	}
+}
+
+// A failure after a long upload still has a live write deadline to answer on.
+func TestUploadFailureRefreshesTheWriteDeadline(t *testing.T) {
+	r := newFilesRig(t, library.WithLimits(100, 150))
+	payload, ct := multipartBody(t, "file", "big.bin", bytes.Repeat([]byte("x"), 101))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/files", payload)
+	req.Host = apiHost
+	req.Header.Set("Content-Type", ct)
+	req.Header.Set("Origin", "https://"+apiHost)
+	w := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+	r.handler.ServeHTTP(w, req)
+	if w.Code != http.StatusRequestEntityTooLarge || errorCode(t, w.ResponseRecorder) != "too_large" {
+		t.Fatalf("over the cap: %d %s", w.Code, w.Body)
+	}
+	if w.writes == 0 {
+		t.Error("the write deadline was not refreshed before the error reply")
 	}
 }

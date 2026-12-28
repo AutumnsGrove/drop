@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -61,10 +63,17 @@ func filesUpload(lib *library.Library) http.HandlerFunc {
 		rc := http.NewResponseController(w)
 		slide := func() { _ = rc.SetReadDeadline(time.Now().Add(transferIdle)) }
 		slide()
+		// The write deadline was set when the headers arrived, so after a long upload every reply,
+		// failures included, needs a fresh one before it is written.
+		refreshWrite := func() { _ = rc.SetWriteDeadline(time.Now().Add(transferIdle)) }
+		failWrite := func(err error) {
+			refreshWrite()
+			fail(w, r, err)
+		}
 		r.Body = &slideBody{r: r.Body, slide: slide}
 		parts, err := r.MultipartReader()
 		if err != nil {
-			fail(w, r, fmt.Errorf("%w: %w", errBadRequest, err))
+			failWrite(fmt.Errorf("%w: %w", errBadRequest, err))
 			return
 		}
 		for {
@@ -73,7 +82,7 @@ func filesUpload(lib *library.Library) http.HandlerFunc {
 				break
 			}
 			if err != nil {
-				fail(w, r, bodyError(err))
+				failWrite(bodyError(err))
 				return
 			}
 			if part.FormName() != "file" {
@@ -82,16 +91,14 @@ func filesUpload(lib *library.Library) http.HandlerFunc {
 			}
 			file, err := lib.Upload(r.Context(), part.FileName(), keep, part)
 			if err != nil {
-				fail(w, r, err)
+				failWrite(err)
 				return
 			}
-			// The server's write deadline was set when the headers arrived; a long upload needs a
-			// fresh one before the reply is written.
-			_ = rc.SetWriteDeadline(time.Now().Add(transferIdle))
+			refreshWrite()
 			writeJSON(w, http.StatusCreated, file)
 			return
 		}
-		fail(w, r, fmt.Errorf("%w: no file part", errBadRequest))
+		failWrite(fmt.Errorf("%w: no file part", errBadRequest))
 	}
 }
 
@@ -142,6 +149,7 @@ func filesDelete(lib *library.Library) http.HandlerFunc {
 			fail(w, r, err)
 			return
 		}
+		noStore(w)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -229,7 +237,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code = http.StatusBadRequest, "bad_keep"
 	case errors.Is(err, errBadRequest):
 		status, code = http.StatusBadRequest, "bad_request"
-	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+	case isTimeout(err):
 		status, code = http.StatusRequestTimeout, "timeout"
 	}
 	if status == http.StatusInternalServerError {
@@ -239,11 +247,14 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
-	h := w.Header()
-	h.Set("Content-Type", "application/json")
-	h.Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	noStore(w)
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func noStore(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) error {
@@ -259,12 +270,23 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, v any) error {
 	return nil
 }
 
-// bodyError keeps a cancelled request's error, and treats any other unreadable body as bad input.
+// bodyError keeps a cancelled or timed-out request's error, and treats any other unreadable body
+// as bad input.
 func bodyError(err error) error {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if isTimeout(err) {
 		return err
 	}
 	return fmt.Errorf("%w: %w", errBadRequest, err)
+}
+
+// isTimeout reports whether err is a cancelled request or a deadline that ran out. A connection's
+// read deadline comes back as a net error wrapping os.ErrDeadlineExceeded, not as a context error.
+func isTimeout(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, os.ErrDeadlineExceeded) {
+		return true
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
 }
 
 // contentDisposition builds the download header: an ASCII fallback and the RFC 5987 percent-encoded

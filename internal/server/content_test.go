@@ -1,6 +1,9 @@
 package server
 
 import (
+	"errors"
+	"net"
+	"os"
 	"strings"
 	"testing"
 )
@@ -77,4 +80,20 @@ func FuzzContentDisposition(f *testing.F) {
 
 func isHex(c byte) bool {
 	return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F')
+}
+
+func TestDeadlinesAreTimeouts(t *testing.T) {
+	stalled := &net.OpError{Op: "read", Err: os.ErrDeadlineExceeded}
+	if !isTimeout(stalled) {
+		t.Fatal("a connection read deadline was not a timeout")
+	}
+	if got := bodyError(stalled); !errors.Is(got, os.ErrDeadlineExceeded) || errors.Is(got, errBadRequest) {
+		t.Fatalf("bodyError turned a stalled read into %v", got)
+	}
+	if got := bodyError(errors.New("garbage")); !errors.Is(got, errBadRequest) {
+		t.Fatalf("bodyError kept garbage as %v", got)
+	}
+	if isTimeout(errors.New("garbage")) {
+		t.Fatal("garbage counted as a timeout")
+	}
 }
