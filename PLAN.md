@@ -46,7 +46,7 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 | 4 Meridian and homelab | snippets and doc written, not installed |
 | 5 Backups | after the first version, before real data |
 | Mockups | done, `mockups/` |
-| 6a Files and their records | next |
+| 6a Files and their records | done |
 | 6b The files API | next |
 | 6c The files screen | next |
 | 6d Share links | the slice after |
