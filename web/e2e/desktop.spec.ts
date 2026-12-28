@@ -105,3 +105,23 @@ test('Add a file opens the picker and uploads', async ({ page }) => {
   await expect(page.getByRole('link', { name: /picked\.pdf/ })).toBeVisible();
   await expect(page.locator('.list').getByText('Expires in 7 days')).toBeVisible();
 });
+
+test('sharing in the aside: a link and its warning, with no sideways overflow', async ({
+  page,
+  request,
+}) => {
+  await seed(request, 'lease-signed.pdf', 'pdf bytes', 'keep');
+  await page.goto('/');
+  const aside = page.getByRole('complementary', { name: 'Selected file' });
+  await aside.getByRole('button', { name: 'Share with a link' }).click();
+  await expect(aside.getByRole('heading', { name: 'Shared by link' })).toBeVisible();
+  await expect(aside.locator('.link')).toHaveText(/^http.*\/d\/[a-z2-7]{26}$/);
+  await expect(aside).toContainText('Anyone with this link can download the file.');
+  await expect(aside.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  await expect(aside.getByRole('button', { name: 'Stop sharing' })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  await expectAccessible(page);
+});

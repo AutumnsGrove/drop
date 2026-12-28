@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   askUpdate,
+  createShare,
   deleteFile,
   describeUpdate,
   downloadHref,
@@ -9,6 +10,8 @@ import {
   listFiles,
   setDefaultKeep,
   setKeep,
+  setSharePassword,
+  stopSharing,
   updateState,
   uploadFile,
 } from './api';
@@ -175,5 +178,42 @@ describe('uploadFile', () => {
     const dropped = uploadFile(new File(['x'], 'drop.bin'), '', () => undefined);
     FakeXHR.last.onerror?.();
     await expect(dropped.promise).rejects.toMatchObject({ code: 'offline' });
+  });
+});
+
+describe('share client', () => {
+  const recording = (body: string) => {
+    const calls: { url: string; method: string; body?: string }[] = [];
+    const get = (async (url: string, init?: RequestInit) => {
+      calls.push({
+        url,
+        method: init?.method ?? 'GET',
+        body: typeof init?.body === 'string' ? init.body : undefined,
+      });
+      return new Response(body, { status: 200 });
+    }) as unknown as typeof fetch;
+    return { calls, get };
+  };
+
+  it('creates a link, sets a password and stops sharing', async () => {
+    const share = { id: 'abc', url: 'https://s.example/d/abc', hasPassword: false, createdAt: 1 };
+    const { calls, get } = recording(JSON.stringify(share));
+    await expect(createShare('a/b', get)).resolves.toEqual(share);
+    await setSharePassword('a/b', 'hunter2', get);
+    const gone = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch;
+    await expect(stopSharing('a/b', gone)).resolves.toBeUndefined();
+    expect(calls).toEqual([
+      { url: '/api/files/a%2Fb/share', method: 'POST', body: '{}' },
+      { url: '/api/files/a%2Fb/share', method: 'PATCH', body: '{"password":"hunter2"}' },
+    ]);
+  });
+
+  it('passes the server code through when a share call fails', async () => {
+    const fail = (async () =>
+      new Response('{"error":"worker_error"}', { status: 502 })) as unknown as typeof fetch;
+    await expect(createShare('a', fail)).rejects.toMatchObject({
+      status: 502,
+      code: 'worker_error',
+    });
   });
 });

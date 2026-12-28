@@ -3,17 +3,21 @@
 import {
   ApiError,
   askUpdate,
+  createShare,
   deleteFile,
   describeUpdate,
   getSettings,
   listFiles,
   setDefaultKeep,
   setKeep,
+  setSharePassword,
+  stopSharing,
   updateState,
   uploadFile,
   type FileRecord,
   type Keep,
   type Settings,
+  type ShareInfo,
   type UpdateState,
 } from './api';
 import { bytes } from './format';
@@ -185,6 +189,38 @@ class App {
     } catch {
       this.alert = { kind: 'failed', message: 'That change did not save. Try again.' };
     }
+  }
+
+  async shareFile(id: string) {
+    try {
+      this.setShare(id, await createShare(id));
+    } catch {
+      this.alert = { kind: 'failed', message: 'That link was not made. Try again.' };
+    }
+  }
+
+  async saveSharePassword(id: string, password: string): Promise<boolean> {
+    try {
+      this.setShare(id, await setSharePassword(id, password));
+      return true;
+    } catch {
+      this.alert = { kind: 'failed', message: 'That password did not save. Try again.' };
+      return false;
+    }
+  }
+
+  async stopShare(id: string) {
+    try {
+      await stopSharing(id);
+      this.setShare(id, null);
+    } catch {
+      this.alert = { kind: 'failed', message: 'That link is still on. Try again.' };
+    }
+  }
+
+  private setShare(id: string, share: ShareInfo | null) {
+    const i = this.files.findIndex((f) => f.id === id);
+    if (i >= 0) this.files[i] = { ...this.files[i], share };
   }
 
   async changeDefaultKeep(keep: Keep) {

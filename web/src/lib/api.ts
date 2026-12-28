@@ -11,12 +11,20 @@ export class ApiError extends Error {
 
 export type Keep = '1' | '7' | '30' | 'keep';
 
+export type ShareInfo = {
+  id: string;
+  url: string;
+  hasPassword: boolean;
+  createdAt: number;
+};
+
 export type FileRecord = {
   id: string;
   name: string;
   size: number;
   addedAt: number;
   expiresAt: number | null;
+  share: ShareInfo | null;
 };
 
 export type FileList = { files: FileRecord[]; now: number };
@@ -27,6 +35,7 @@ export type Settings = {
   totalBytes: number;
   usedBytes: number;
   now: number;
+  sharing: boolean;
 };
 
 export type UpdateState = {
@@ -81,6 +90,22 @@ export function setKeep(id: string, keep: Keep, get: typeof fetch = fetch): Prom
 
 export function deleteFile(id: string, get: typeof fetch = fetch): Promise<void> {
   return answer(get(`/api/files/${encodeURIComponent(id)}`, { method: 'DELETE' }));
+}
+
+export function createShare(id: string, get: typeof fetch = fetch): Promise<ShareInfo> {
+  return answer(get(`/api/files/${encodeURIComponent(id)}/share`, json('POST', {})));
+}
+
+export function setSharePassword(
+  id: string,
+  password: string,
+  get: typeof fetch = fetch,
+): Promise<ShareInfo> {
+  return answer(get(`/api/files/${encodeURIComponent(id)}/share`, json('PATCH', { password })));
+}
+
+export function stopSharing(id: string, get: typeof fetch = fetch): Promise<void> {
+  return answer(get(`/api/files/${encodeURIComponent(id)}/share`, { method: 'DELETE' }));
 }
 
 // Without the leading slash, so the screen resolves it as a pathname beside its app routes; with the
