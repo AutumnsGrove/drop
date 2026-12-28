@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AutumnsGrove/parcel/internal/library"
 	"github.com/AutumnsGrove/parcel/internal/update"
 )
 
@@ -31,6 +32,9 @@ type Config struct {
 	Version      string
 	Web          fs.FS
 	Update       update.Dir
+	// Files is the library behind /api/files and /api/settings. Nil leaves those routes out, for
+	// tests of the shell and the guards alone.
+	Files *library.Library
 }
 
 var loopbackHosts = []string{"localhost", "127.0.0.1", "::1"}
@@ -43,6 +47,9 @@ func New(cfg Config) http.Handler {
 	mux.HandleFunc("GET /api/update", updateState(cfg.Update))
 	mux.HandleFunc("POST /api/update/check", updateAsk(cfg.Update.Check))
 	mux.HandleFunc("POST /api/update/apply", updateAsk(cfg.Update.Apply))
+	if cfg.Files != nil {
+		registerFiles(mux, cfg.Files)
+	}
 
 	root := http.NewServeMux()
 	// Outside the guards so that Meridian and the post-boot check can always reach it.
