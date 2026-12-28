@@ -8,9 +8,11 @@ Put a file on your own server and share it for a while.
 
 </div>
 
-**Status:** the first version: upload, list, download, delete, keep and expiry, on a phone and on a
-computer; share links through a small Cloudflare Worker with an optional password; nightly backups to
-Parcel's own R2 bucket (`docs/BACKUP.md`). The box deploy is the slice after; see [PLAN.md](PLAN.md).
+**Status:** **`v1.0.0`** — live on the box and released 2026-12-28 on `r50.4b069ed`
+(`ghcr.io/autumnsgrove/parcel@sha256:3ea0617ca467df276f1ec36f8c28561db85caf6177794c33752651414fb10dab`).
+Upload, list, download, delete, keep and expiry on a phone and a computer; share links through a small
+Cloudflare Worker with an optional password; nightly backups to Parcel's own R2 bucket
+(`docs/BACKUP.md`). The release notes say what it does and does not; see [PLAN.md](PLAN.md).
 
 ## Run it
 
