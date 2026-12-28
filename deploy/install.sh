@@ -13,6 +13,7 @@ log() { printf 'install: %s\n' "$*"; }
 for tool in docker systemctl ss curl sed install; do
 	command -v "$tool" >/dev/null 2>&1 || die "$tool is required"
 done
+command -v rclone >/dev/null 2>&1 || log "warning: rclone is not installed; the nightly backup will fail until it is (docs/BACKUP.md)"
 owner="${SUDO_USER:-}"
 [ -n "$owner" ] && [ "$owner" != root ] || die "run with sudo from the deploy user, not as root"
 
@@ -36,8 +37,13 @@ for unit in parcel-update.path parcel-update.service parcel-tick.service parcel-
 	sed "s|@INSTALL_DIR@|$ROOT|g; s|@USER@|$owner|g" "$ROOT/deploy/watcher/$unit" >"/etc/systemd/system/$unit"
 	chmod 644 "/etc/systemd/system/$unit"
 done
+for unit in parcel-backup.service parcel-backup.timer; do
+	sed "s|@INSTALL_DIR@|$ROOT|g; s|@USER@|$owner|g" "$ROOT/deploy/backup/$unit" >"/etc/systemd/system/$unit"
+	chmod 644 "/etc/systemd/system/$unit"
+done
+chmod +x "$ROOT/deploy/watcher/update.sh" "$ROOT/deploy/backup/backup.sh"
 systemctl daemon-reload
-systemctl enable --now parcel-update.path parcel-tick.timer >/dev/null
+systemctl enable --now parcel-update.path parcel-tick.timer parcel-backup.timer >/dev/null
 
 cd "$ROOT"
 docker compose pull
@@ -47,6 +53,9 @@ for _ in $(seq 1 120); do
 		printf '\n'
 		log "running. Expose it once: sudo tailscale serve --bg --https=8904 http://127.0.0.1:8904"
 		log "then add the Meridian snippets in deploy/meridian/ and the two post-boot checks"
+	if ! command -v rclone >/dev/null 2>&1 || ! rclone listremotes 2>/dev/null | grep -q '^r2parcel:'; then
+		log "warning: the backup needs rclone and the r2parcel remote (docs/BACKUP.md); parcel-backup.timer will fail until they are set up"
+	fi
 		exit 0
 	fi
 	sleep 1

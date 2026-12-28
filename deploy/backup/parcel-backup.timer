@@ -1,0 +1,14 @@
+[Unit]
+Description=Parcel nightly backup at 04:40
+
+[Timer]
+# After the other backups on the board (Harbor 03:10, Sepia 03:30, Cinnabar and Pixelsort 03:40,
+# Glimmer 03:50, Ink 04:10), with jitter so a slow night does not line up with the clock.
+OnCalendar=*-*-* 04:40:00
+RandomizedDelaySec=10min
+# A box that was off at 04:40 takes the backup when it comes back rather than skipping the night.
+Persistent=true
+Unit=parcel-backup.service
+
+[Install]
+WantedBy=timers.target

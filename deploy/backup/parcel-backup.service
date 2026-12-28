@@ -1,0 +1,19 @@
+[Unit]
+Description=Parcel nightly backup (database snapshot and files to R2)
+After=network-online.target
+Wants=network-online.target
+# A nightly timer that fires while the previous run is still going should skip, not stack.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# The deploy user, never root: the script reads rclone's config in that user's home directory. The
+# credentials never enter the container.
+User=@USER@
+WorkingDirectory=@INSTALL_DIR@
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=@INSTALL_DIR@/deploy/backup/backup.sh
+# The script's own bounds: snapshot 120 + verify 120 + file copy 21600 (the first run can seed up to
+# 35 GB at the potato's uplink) + file listing 120 + snapshot upload 300 + read-back 180 + listings
+# 60 each, with headroom so a wedged run fails rather than hanging the unit.
+TimeoutStartSec=28800
