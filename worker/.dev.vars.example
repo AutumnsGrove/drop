@@ -1,0 +1,2 @@
+# Copy to .dev.vars (mode 600) for `pnpm run dev`; never commit the real secret.
+SHARED_SECRET=dev-secret
