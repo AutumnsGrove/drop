@@ -97,6 +97,7 @@ a{color:#62b6f0}
 .card.prompt h2{margin:0;font-size:22px;font-weight:600}
 .card.prompt p{margin:0;font-size:13.5px;color:#93a2b4}
 .card.prompt input{height:48px;border-radius:999px;border:1px solid rgba(233,236,241,.08);background:#0b1118;color:#e9ecf1;padding:0 16px;font-size:14px}
+.card.prompt input::placeholder{color:#93a2b4;opacity:1}
 .error{margin:0;font-size:13.5px;color:#f29486}
 .gone{text-align:center;display:flex;flex-direction:column;gap:10px;padding:0 16px}
 .gone h2{margin:0;font-size:30px;font-weight:600;letter-spacing:-.4px}
@@ -116,10 +117,10 @@ function page(title: string, body: string): string {
 <style>${CSS}</style>
 </head>
 <body>
-<div class="page"><div class="inner">
-<div class="brand"><span class="mark">${DROP}</span><h1>parcel</h1></div>
+<div class="page"><main class="inner">
+<header class="brand"><span class="mark">${DROP}</span><h1>parcel</h1></header>
 ${body}
-</div></div>
+</main></div>
 </body>
 </html>`;
 }
