@@ -48,8 +48,8 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 | Mockups | done, `mockups/` |
 | 6a Files and their records | done |
 | 6b The files API | done |
-| 6c The files screen | next |
-| 6d Share links | the slice after |
+| 6c The files screen | done |
+| 6d Share links | next |
 
 ## First version pieces
 - 6a Files and their records: migration for the `files` table, a writer and a reader pool, the library on
