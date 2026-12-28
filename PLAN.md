@@ -18,7 +18,7 @@
 - Irreversible actions in the UI: deleting anything confirms first
 - Limits: request timeouts 30 s (set); `mem_limit` 128m / `memswap_limit` 192m (a guess, measure on
   the box). Size limits: with the features
-- Mockups: none yet. They come before the first screen
+- Mockups: `mockups/`, chosen 2026-12-28
 - Meridian: everyday, build stamp, restart/stop/start/update
 - Installable app: yes (manifest, icons, shell worker)
 - Post-boot check: check_docker_health + check_http http://localhost:8904/healthz
@@ -28,7 +28,10 @@
 ## What it is
 Upload a file and it sits on the server. It can expire after a number of days. It can also be shared
 with someone outside the tailnet: the file goes to R2 and they get a link. Pixelsort's share Worker
-(requests signed by the server) is the pattern to copy.
+(requests signed by the server) is the pattern to copy. A shared link can have a password, off unless it is
+switched on.
+
+No big videos are expected, so uploads are one request each, with no resume.
 
 First version: upload, list, download, delete, expiry. Sharing is the slice after.
 
@@ -41,10 +44,10 @@ First version: upload, list, download, delete, expiry. Sharing is the slice afte
 | 3 Data layer | empty database, snapshot and doctor |
 | 4 Meridian and homelab | snippets and doc written, not installed |
 | 5 Backups | before real data |
-| Mockups | next |
-| 6 The product | |
+| Mockups | done, `mockups/` |
+| 6 The product | next |
 
 ## Open
-- Size limit per file and total disk cap (the box is small).
-- Default expiry, and whether "never" is allowed.
+- Size limit per file and total disk cap. The mockups show 2 GB and 20 GB, which are guesses: check the
+  free space on the box.
 - A share link is unlisted, not private. Say so where it is made, and expire the R2 copy too.

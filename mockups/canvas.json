@@ -1,0 +1,173 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-28T03:10:00Z"
+ },
+ "title": "Drop mockups",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Files",
+   "is_interactive": true
+  },
+  "phone-empty.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Empty",
+   "is_interactive": true
+  },
+  "phone-uploading.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Uploading",
+   "is_interactive": true
+  },
+  "phone-too-big.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "File too big",
+   "is_interactive": true
+  },
+  "phone-file.dc.html": {
+   "x": 0,
+   "y": 1204,
+   "w": 390,
+   "h": 844,
+   "title": "A file",
+   "is_interactive": true
+  },
+  "phone-shared.dc.html": {
+   "x": 470,
+   "y": 1204,
+   "w": 390,
+   "h": 844,
+   "title": "Shared by link",
+   "is_interactive": true
+  },
+  "phone-delete.dc.html": {
+   "x": 940,
+   "y": 1204,
+   "w": 390,
+   "h": 844,
+   "title": "Delete confirm",
+   "is_interactive": true
+  },
+  "phone-settings.dc.html": {
+   "x": 1410,
+   "y": 1204,
+   "w": 390,
+   "h": 844,
+   "title": "Settings",
+   "is_interactive": true
+  },
+  "link-download.dc.html": {
+   "x": 0,
+   "y": 2408,
+   "w": 390,
+   "h": 844,
+   "title": "What they see",
+   "is_interactive": false
+  },
+  "link-expired.dc.html": {
+   "x": 470,
+   "y": 2408,
+   "w": 390,
+   "h": 844,
+   "title": "Link expired",
+   "is_interactive": false
+  },
+  "desktop.dc.html": {
+   "x": 0,
+   "y": 3612,
+   "w": 1280,
+   "h": 800,
+   "title": "Desktop",
+   "is_interactive": true
+  },
+  "desktop-drag.dc.html": {
+   "x": 1360,
+   "y": 3612,
+   "w": 1280,
+   "h": 800,
+   "title": "Desktop, dragging",
+   "is_interactive": true
+  },
+  "phone-shared-password.dc.html": {
+   "x": 1880,
+   "y": 1204,
+   "w": 390,
+   "h": 844,
+   "title": "Shared with a password",
+   "is_interactive": true
+  },
+  "link-password.dc.html": {
+   "x": 940,
+   "y": 2408,
+   "w": 390,
+   "h": 844,
+   "title": "Password needed",
+   "is_interactive": false
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "phone-empty.dc.html",
+  "phone-uploading.dc.html",
+  "phone-too-big.dc.html",
+  "phone-file.dc.html",
+  "phone-shared.dc.html",
+  "phone-delete.dc.html",
+  "phone-settings.dc.html",
+  "link-download.dc.html",
+  "link-expired.dc.html",
+  "desktop.dc.html",
+  "desktop-drag.dc.html",
+  "phone-shared-password.dc.html",
+  "link-password.dc.html"
+ ],
+ "notes": {
+  "n0": {
+   "x": 0,
+   "y": -240,
+   "text": "Your files",
+   "kind": "title1",
+   "maxW": 1800
+  },
+  "n1": {
+   "x": 0,
+   "y": 964,
+   "text": "One file",
+   "kind": "title1",
+   "maxW": 1800
+  },
+  "n2": {
+   "x": 0,
+   "y": 2168,
+   "text": "The person you share with",
+   "kind": "title1",
+   "maxW": 1800
+  },
+  "n3": {
+   "x": 0,
+   "y": 3372,
+   "text": "Computer",
+   "kind": "title1",
+   "maxW": 1800
+  }
+ },
+ "designSystems": []
+}

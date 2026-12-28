@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drop: Uploading</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Lexend:wght@400;500;600&display=swap">
+<style>body{margin:0} a{color:#62b6f0} a:hover{color:#9bd0f6} button:focus-visible,input:focus-visible{outline:2px solid #62b6f0;outline-offset:2px}</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;overflow:hidden;position:relative;background:radial-gradient(520px 260px at 4% -60px,rgba(98,182,240,.10),transparent 70%),#0b1118;color:#e9ecf1;font-family:'Lexend',system-ui,sans-serif;line-height:1.45">
+
+<sc-if value="{{ isList }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-direction:column;height:100%">
+ <div style="display:flex;align-items:center;justify-content:space-between;padding:22px 16px 10px"><div style="display:flex;align-items:center;gap:10px"><span style="width:32px;height:32px;border-radius:10px;background:#1a2633;color:#62b6f0;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></span><h1 style="margin:0;font:700 26px 'Bricolage Grotesque','Lexend',sans-serif;letter-spacing:-.6px">drop</h1></div><button type="button" aria-label="Settings" onClick="{{ settings }}" style="width:44px;height:44px;border-radius:50%;border:0;background:#121b25;color:#93a2b4;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M14 5v4M4 17h2M10 17h10M6 15v4"/></svg></button></div>
+ <div style="padding:0 18px 12px;font-size:12.5px;color:#93a2b4">3.1 GB of 20 GB used</div>
+ <div style="flex:1;overflow-y:auto;padding:0 16px;display:flex;flex-direction:column;gap:10px">
+  <sc-if value="{{ uploading }}" hint-placeholder-val="{{ false }}">
+   <div style="background:#121b25;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;flex:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div style="min-width:0"><div style="font-weight:500">garden-timelapse.mov</div><div style="font-size:12.5px;color:#93a2b4">Uploading, 640 MB of 1.2 GB</div></div><button type="button" onClick="{{ stop }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:#1a2633;color:#e9ecf1;min-height:44px">Stop</button></div>
+    <div role="progressbar" aria-label="Upload progress" aria-valuenow="53" style="height:6px;border-radius:9px;background:#223243"><div style="width:53%;height:100%;border-radius:9px;background:#62b6f0"></div></div>
+    <div style="font-size:12.5px;color:#93a2b4">Keep this page open until it finishes.</div>
+   </div>
+  </sc-if>
+  <sc-if value="{{ tooBig }}" hint-placeholder-val="{{ false }}">
+   <div role="alert" style="background:rgba(242,148,134,.12);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;flex:none">
+    <div style="font-weight:600;color:#f29486">That file is too big</div>
+    <div style="font-size:13.5px">raw-footage.mov is 6.4 GB. You can upload files up to 2 GB.</div>
+    <button type="button" onClick="{{ stop }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:#1a2633;color:#e9ecf1;align-self:flex-start;min-height:44px">OK</button>
+   </div>
+  </sc-if>
+  <sc-for list="{{ files }}" as="f" hint-placeholder-count="4">
+   <button type="button" onClick="{{ f.open }}" style="background:#121b25;border-radius:16px;display:flex;gap:14px;align-items:center;text-align:left;color:#e9ecf1;border:0;padding:12px 16px 12px 12px;flex:none;cursor:pointer;font-family:'Lexend',system-ui,sans-serif"><span style="width:52px;height:52px;border-radius:12px;background:{{ f.tint }};color:#e9ecf1;display:flex;align-items:center;justify-content:center;font:600 11px 'Lexend',system-ui,sans-serif;flex:none">{{ f.kind }}</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font:500 15px 'Lexend',system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ f.name }}</span><span style="font-size:12.5px;color:#93a2b4;white-space:nowrap">{{ f.size }}</span><span style="font-size:12.5px;color:{{ f.warn }};white-space:nowrap">{{ f.left }}</span></span>
+    <sc-if value="{{ f.shared }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:#62b6f0;background:rgba(98,182,240,.15);border-radius:999px;padding:5px 10px"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Shared</span></sc-if>
+   </button>
+  </sc-for>
+  <sc-if value="{{ none }}" hint-placeholder-val="{{ false }}">
+   <div style="padding:130px 28px 0;text-align:center;display:flex;flex-direction:column;gap:10px;color:#93a2b4"><h2 style="margin:0;font:600 30px 'Bricolage Grotesque','Lexend',sans-serif;letter-spacing:-.4px;color:#e9ecf1;font-size:26px">Nothing here yet</h2><p style="margin:0;font-size:14px">Add a file and it waits on your server until you pick it up somewhere else.</p></div>
+  </sc-if>
+ </div>
+ <div style="display:flex;gap:12px;align-items:center;padding:12px 16px 22px">
+  <label style="flex:1;display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:999px;border:1px solid rgba(233,236,241,.08);background:#121b25;color:#93a2b4"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-4-4"/></svg><input type="text" aria-label="Search files" placeholder="Search your files" style="flex:1;min-width:0;background:transparent;border:0;color:#e9ecf1;font:400 14px 'Lexend',system-ui,sans-serif"></label>
+  <button type="button" aria-label="Upload a file" onClick="{{ upload }}" style="width:56px;height:56px;border-radius:50%;border:0;background:#62b6f0;color:#061827;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+ </div>
+</div>
+</sc-if>
+<sc-if value="{{ isFile }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;height:100%">
+ <div style="display:flex;align-items:center;justify-content:space-between;padding:22px 16px 4px"><div style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:10px;background:#1a2633;color:#62b6f0;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></span><h1 style="margin:0;font:700 22px 'Bricolage Grotesque','Lexend',sans-serif;letter-spacing:-.6px">drop</h1></div><button type="button" aria-label="Settings" onClick="{{ settings }}" style="width:44px;height:44px;border-radius:50%;border:0;background:#121b25;color:#93a2b4;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M14 5v4M4 17h2M10 17h10M6 15v4"/></svg></button></div><button type="button" onClick="{{ back }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:transparent;color:#93a2b4;padding:0 16px;align-self:flex-start;font-size:13.5px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Files</button>
+ <div style="flex:1;overflow-y:auto;padding:4px 16px 24px;display:flex;flex-direction:column;gap:18px">
+  <div style="background:{{ sel.tint }};border-radius:16px;height:130px;flex:none;display:flex;align-items:flex-end;padding:16px;box-sizing:border-box;font:600 26px 'Bricolage Grotesque','Lexend',sans-serif">{{ sel.kind }}</div>
+  <div><h2 style="margin:0;font:600 22px 'Bricolage Grotesque','Lexend',sans-serif;overflow-wrap:anywhere">{{ sel.name }}</h2><div style="color:#93a2b4;font-size:13px">{{ sel.size }}, added today</div></div>
+  <button type="button" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:#62b6f0;color:#061827;font-weight:600"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>Download</button>
+  <div style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0;font:600 11px 'Lexend',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#93a2b4">Keep for</h3><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px"><sc-for list="{{ keeps }}" as="c" hint-placeholder-count="4"><button type="button" aria-pressed="{{ c.on }}" onClick="{{ c.pick }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;min-height:44px;padding:0 4px;font-size:13px;background:{{ c.bg }};color:{{ c.fg }}">{{ c.mark }}{{ c.label }}</button></sc-for></div></div>
+  <sc-if value="{{ notShared }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:8px"><button type="button" onClick="{{ share }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:#1a2633;color:#e9ecf1"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Share with a link</button><div style="font-size:12.5px;color:#93a2b4;text-align:center">Puts a copy online for someone outside your network.</div></div></sc-if>
+  <sc-if value="{{ isShared }}" hint-placeholder-val="{{ false }}">
+   <div style="background:#121b25;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;flex:none">
+    <h3 style="margin:0;font:600 11px 'Lexend',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#93a2b4;color:#62b6f0">Shared by link</h3>
+    <div style="font:13px ui-monospace,monospace;overflow-wrap:anywhere">share.example.com/d/k7Qm2xVb9aR4</div>
+    <div style="font-size:12.5px;color:#f2b866">Anyone with this link can download the file. It is not private. It stops working when the file expires.</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span style="font-size:14px">Password <span style="color:#93a2b4;font-size:12.5px">{{ pwState }}</span></span><button type="button" role="switch" aria-checked="{{ pwOn }}" aria-label="Ask for a password" onClick="{{ togglePw }}" style="width:52px;height:44px;padding:0;border:0;background:transparent;cursor:pointer;display:flex;align-items:center"><span style="position:relative;width:48px;height:28px;border-radius:99px;background:{{ pwBg }}"><span style="position:absolute;top:2px;left:{{ pwKnob }};width:24px;height:24px;border-radius:50%;background:#e9ecf1"></span></span></button></div>
+    <sc-if value="{{ pwOn }}" hint-placeholder-val="{{ false }}"><input type="password" aria-label="Link password" placeholder="Set a password" style="height:44px;box-sizing:border-box;border-radius:999px;border:1px solid rgba(233,236,241,.08);background:#0b1118;color:#e9ecf1;padding:0 16px;font:400 14px 'Lexend',system-ui,sans-serif"><div style="font-size:12.5px;color:#93a2b4">Send the password to them separately.</div></sc-if>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" onClick="{{ copy }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:#62b6f0;color:#061827;font-weight:600">{{ copyLabel }}</button><button type="button" onClick="{{ unshare }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:#1a2633;color:#e9ecf1">Stop sharing</button></div>
+   </div>
+  </sc-if>
+  <button type="button" onClick="{{ ask }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:#121b25;color:#f29486"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete file</button>
+ </div>
+</div>
+<sc-if value="{{ confirm }}" hint-placeholder-val="{{ false }}">
+ <div style="position:absolute;inset:0;background:rgba(2,6,10,.7);display:flex;align-items:flex-end">
+  <div role="dialog" aria-label="Delete this file" style="background:#121b25;width:100%;border-radius:24px 24px 0 0;padding:10px 20px 24px;display:flex;flex-direction:column;gap:12px">
+   <span aria-hidden="true" style="width:40px;height:4px;border-radius:9px;background:#223243;align-self:center"></span>
+   <h2 style="margin:6px 0 0;font:600 22px 'Bricolage Grotesque','Lexend',sans-serif">Delete this file?</h2>
+   <p style="margin:0;font-size:14px;color:#93a2b4;overflow-wrap:anywhere">{{ sel.name }} is removed from your server and any shared link stops working. You cannot undo this.</p>
+   <button type="button" onClick="{{ cancel }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:#62b6f0;color:#061827;font-weight:600">Keep it</button>
+   <button type="button" onClick="{{ remove }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:#1a2633;color:#f29486">Delete</button>
+  </div>
+ </div>
+</sc-if>
+</sc-if>
+<sc-if value="{{ isSet }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;height:100%">
+ <div style="display:flex;align-items:center;justify-content:space-between;padding:22px 16px 4px"><div style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:10px;background:#1a2633;color:#62b6f0;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></span><h1 style="margin:0;font:700 22px 'Bricolage Grotesque','Lexend',sans-serif;letter-spacing:-.6px">drop</h1></div><button type="button" aria-label="Settings" onClick="{{ settings }}" style="width:44px;height:44px;border-radius:50%;border:0;background:#121b25;color:#93a2b4;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M14 5v4M4 17h2M10 17h10M6 15v4"/></svg></button></div><button type="button" onClick="{{ back }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:transparent;color:#93a2b4;padding:0 16px;align-self:flex-start;font-size:13.5px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Files</button>
+ <div style="padding:4px 16px;display:flex;flex-direction:column;gap:22px">
+  <h2 style="margin:0;font:600 30px 'Bricolage Grotesque','Lexend',sans-serif;letter-spacing:-.4px">Settings</h2>
+  <div style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0;font:600 11px 'Lexend',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#93a2b4">New files are kept for</h3><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px"><sc-for list="{{ defs }}" as="c" hint-placeholder-count="4"><button type="button" aria-pressed="{{ c.on }}" onClick="{{ c.pick }}" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;min-height:44px;padding:0 4px;font-size:13px;background:{{ c.bg }};color:{{ c.fg }}">{{ c.mark }}{{ c.label }}</button></sc-for></div></div>
+  <div style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0;font:600 11px 'Lexend',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#93a2b4">Space</h3><div style="background:#121b25;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px"><div style="height:6px;border-radius:9px;background:#223243"><div style="width:16%;height:100%;border-radius:9px;background:#62b6f0"></div></div><div style="font-size:13px;color:#93a2b4">3.1 GB of 20 GB used. 2 GB per file.</div></div></div>
+  <div style="display:flex;flex-direction:column;gap:10px"><h3 style="margin:0;font:600 11px 'Lexend',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#93a2b4">Updates</h3><div style="background:#121b25;border-radius:16px;padding:12px 12px 12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px"><span style="font-size:13.5px">You are up to date.</span><button type="button" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:0;border-radius:999px;font:500 15px 'Lexend',system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:none;background:#1a2633;color:#e9ecf1;min-height:44px">Check</button></div></div>
+ </div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const FILES=[
+ {id:'a',name:'holiday-photos.zip',size:'412 MB',left:'Expires in 6 days',kind:'ZIP',tint:'#4a4368',shared:false,soon:false},
+ {id:'b',name:'lease-signed.pdf',size:'1.8 MB',left:'Kept until you delete it',kind:'PDF',tint:'#6a423b',shared:true,soon:false},
+ {id:'c',name:'bike-ride.mp4',size:'96 MB',left:'Expires tomorrow',kind:'MP4',tint:'#3c5a48',shared:false,soon:true},
+ {id:'d',name:'notes-for-mum.txt',size:'4 KB',left:'Expires in 29 days',kind:'TXT',tint:'#35506e',shared:false,soon:false}];
+const INIT={"up": "going"};
+class Component extends DCLogic {
+constructor(props){ super(props); this.state=Object.assign({view:'list',sel:'a',empty:false,up:'none',keep:'7',shared:{b:true},gone:{},def:'7',copied:false,pw:false}, INIT); }
+renderVals(){
+ const s=this.state, set=(o)=>()=>this.setState(o);
+ const all=FILES.filter(f=>!s.gone[f.id]);
+ const files=(s.empty?[]:all).map(f=>Object.assign({},f,{shared:!!s.shared[f.id],open:set({view:'file',sel:f.id,copied:false,keep:f.id==='b'?'keep':'7'}),warn:f.soon?'#f2b866':'#93a2b4'}));
+ const sel=Object.assign({},FILES.find(f=>f.id===s.sel));
+ const chips=(cur,key)=>[['1','1 day'],['7','7 days'],['30','30 days'],['keep','Keep']].map(([v,label])=>({label,on:cur===v,pick:set({[key]:v}),bg:cur===v?'rgba(98,182,240,.15)':'#1a2633',fg:cur===v?'#62b6f0':'#e9ecf1',mark:cur===v?'✓ ':''}));
+ return { pwOn:s.pw, pwState:s.pw?'On':'Off', pwBg:s.pw?'#62b6f0':'#223243', pwKnob:s.pw?'22px':'2px', togglePw:set({pw:!s.pw}), files, sel, isList:s.view==='list', isFile:s.view==='file'||s.view==='confirm', isSet:s.view==='settings', confirm:s.view==='confirm',
+  none:files.length===0, some:files.length>0, uploading:s.up==='going', tooBig:s.up==='big',
+  isShared:!!s.shared[s.sel], notShared:!s.shared[s.sel], keeps:chips(s.keep,'keep'), defs:chips(s.def,'def'), copyLabel:s.copied?'Copied':'Copy link',
+  upload:set({up:'going',view:'list',empty:false}), stop:set({up:'none'}), back:set({view:'list'}), settings:set({view:'settings'}),
+  share:set({shared:Object.assign({},s.shared,{[s.sel]:true})}), unshare:set({shared:Object.assign({},s.shared,{[s.sel]:false}),copied:false}),
+  copy:set({copied:true}), ask:set({view:'confirm'}), cancel:set({view:'file'}),
+  remove:()=>this.setState({view:'list',gone:Object.assign({},s.gone,{[s.sel]:true})}) };
+}}
+</script>
+</body>
+</html>
