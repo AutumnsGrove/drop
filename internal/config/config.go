@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/url"
 	"path/filepath"
 	"strings"
 )
@@ -17,6 +18,9 @@ type Config struct {
 	AllowedHosts []string
 	// FrameOrigins may show this app in a frame, for example Atrium. Empty means nobody.
 	FrameOrigins []string
+	// WorkerURL and WorkerSecret reach the share Worker. Both empty means sharing is off.
+	WorkerURL    string
+	WorkerSecret string
 }
 
 // DatabasePath is the one database file. The update watcher restores a snapshot over it.
@@ -49,7 +53,23 @@ func From(getenv func(string) string) (Config, error) {
 		}
 		c.FrameOrigins = append(c.FrameOrigins, o)
 	}
+	c.WorkerURL = strings.TrimRight(getenv("PARCEL_WORKER_URL"), "/")
+	c.WorkerSecret = getenv("PARCEL_WORKER_SECRET")
+	if (c.WorkerURL == "") != (c.WorkerSecret == "") {
+		return Config{}, fmt.Errorf("set both PARCEL_WORKER_URL and PARCEL_WORKER_SECRET, or neither")
+	}
+	if c.WorkerURL != "" {
+		u, err := url.Parse(c.WorkerURL)
+		if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+			(u.Scheme != "https" && (u.Scheme != "http" || !loopbackHost(u.Hostname()))) || u.Host == "" {
+			return Config{}, fmt.Errorf("PARCEL_WORKER_URL must be an https address (http only for loopback)")
+		}
+	}
 	return c, nil
+}
+
+func loopbackHost(host string) bool {
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
 }
 
 func list(s string) []string {

@@ -19,6 +19,8 @@ services:
       PARCEL_ADDR: 127.0.0.1:8904
       PARCEL_ALLOWED_HOSTS: ${PARCEL_ALLOWED_HOSTS:-}
       PARCEL_FRAME_ORIGINS: ${PARCEL_FRAME_ORIGINS:-}
+      PARCEL_WORKER_URL: ${PARCEL_WORKER_URL:-}
+      PARCEL_WORKER_SECRET: ${PARCEL_WORKER_SECRET:-}
     volumes:
       - ./data:/data
       - ./update-signal:/update-signal

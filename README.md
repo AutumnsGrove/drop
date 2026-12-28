@@ -9,8 +9,8 @@ Put a file on your own server and share it for a while.
 </div>
 
 **Status:** the first version: upload, list, download, delete, keep and expiry, on a phone and on a
-computer. Sharing by link (a Cloudflare Worker, R2 and an optional password) is the next slice; see
-[PLAN.md](PLAN.md).
+computer, plus share links through a small Cloudflare Worker with an optional password. Backups and
+the box deploy are the slices after; see [PLAN.md](PLAN.md).
 
 ## Run it
 
@@ -30,13 +30,16 @@ library 35 GB ([DECISIONS.md](docs/DECISIONS.md) 9); a new file is kept 7 days u
 | `PARCEL_UPDATE_DIR` | `update-signal` | the update handshake |
 | `PARCEL_ALLOWED_HOSTS` | none | names accepted besides loopback |
 | `PARCEL_FRAME_ORIGINS` | none | who may frame it, such as Atrium |
+| `PARCEL_WORKER_URL` | none | the share Worker, https (http only on loopback for development) |
+| `PARCEL_WORKER_SECRET` | none | the Worker's signing secret; set both or neither |
 
 ## Layout
 | Path | What |
 |---|---|
-| `cmd/`, `internal/` | the Go server: `server`, `library` (files on disk), `store` (SQLite), `update` |
+| `cmd/`, `internal/` | the Go server: `server`, `library` (files on disk), `store` (SQLite), `share` (Worker client), `update` |
+| `worker/` | the Cloudflare share Worker: signed uploads, R2, link pages, a password check and expiry |
 | `web/` | the SvelteKit app, with the fonts and icons bundled into the build |
-| `web/e2e/` | Playwright with axe: each first-version mockup frame as a named state |
+| `web/e2e/` | Playwright with axe: each mockup frame as a named state, against the real Worker |
 | `deploy/` | install script, update watcher, Meridian snippets |
 
 ## Check it

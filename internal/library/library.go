@@ -22,6 +22,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/AutumnsGrove/parcel/internal/share"
 	"github.com/AutumnsGrove/parcel/internal/store"
 )
 
@@ -118,22 +119,25 @@ func CleanName(raw string) (string, error) {
 
 // File is one file's record, as the API and the screen see it.
 type File struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Size      int64  `json:"size"`
-	AddedAt   int64  `json:"addedAt"`
-	ExpiresAt *int64 `json:"expiresAt"`
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Size      int64      `json:"size"`
+	AddedAt   int64      `json:"addedAt"`
+	ExpiresAt *int64     `json:"expiresAt"`
+	Share     *ShareInfo `json:"share"`
 }
 
 // Library is the files directory plus the store.
 type Library struct {
-	store    *store.Store
-	files    string
-	incoming string
-	maxFile  int64
-	total    int64
-	now      func() time.Time
-	newID    func() (string, error)
+	store              *store.Store
+	files              string
+	incoming           string
+	maxFile            int64
+	total              int64
+	now                func() time.Time
+	newID              func() (string, error)
+	client             *share.Client
+	passwordIterations int
 }
 
 // Option changes a Library at construction, for tests.
@@ -150,16 +154,25 @@ func WithLimits(maxFile, total int64) Option {
 	return func(l *Library) { l.maxFile, l.total = maxFile, total }
 }
 
+// WithSharing connects the library to the share Worker. Nil leaves sharing off.
+func WithSharing(c *share.Client) Option { return func(l *Library) { l.client = c } }
+
+// WithPasswordIterations replaces the PBKDF2 work factor for link passwords, for tests.
+func WithPasswordIterations(n int) Option {
+	return func(l *Library) { l.passwordIterations = n }
+}
+
 // New makes the files directories under dataDir and returns the library.
 func New(st *store.Store, dataDir string, opts ...Option) (*Library, error) {
 	l := &Library{
-		store:    st,
-		files:    filepath.Join(dataDir, "files"),
-		incoming: filepath.Join(dataDir, "files", ".incoming"),
-		maxFile:  MaxFileBytes,
-		total:    TotalBytes,
-		now:      time.Now,
-		newID:    randomID,
+		store:              st,
+		files:              filepath.Join(dataDir, "files"),
+		incoming:           filepath.Join(dataDir, "files", ".incoming"),
+		maxFile:            MaxFileBytes,
+		total:              TotalBytes,
+		now:                time.Now,
+		newID:              randomID,
+		passwordIterations: DefaultPasswordIterations,
 	}
 	for _, o := range opts {
 		o(l)
@@ -186,9 +199,22 @@ func (l *Library) List(ctx context.Context) ([]File, error) {
 	if err != nil {
 		return nil, err
 	}
+	shares, err := l.store.ListShares(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byFile := make(map[string]store.Share, len(shares))
+	for _, sh := range shares {
+		byFile[sh.FileID] = sh
+	}
 	out := make([]File, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, file(r))
+		f := file(r)
+		if sh, ok := byFile[r.ID]; ok {
+			info := l.shareInfo(sh)
+			f.Share = &info
+		}
+		out = append(out, f)
 	}
 	return out, nil
 }
@@ -309,7 +335,11 @@ func (l *Library) Open(ctx context.Context, id string) (File, *os.File, error) {
 }
 
 // Delete removes a file's record and then its bytes. A record that is already gone is ErrNotFound.
+// A shared file's link is revoked first, so deleting never leaves a working link to a deleted file.
 func (l *Library) Delete(ctx context.Context, id string) error {
+	if err := l.removeShareForFile(ctx, id); err != nil {
+		return err
+	}
 	err := l.store.DeleteFile(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
 		return ErrNotFound
@@ -336,15 +366,40 @@ func (l *Library) SetKeep(ctx context.Context, id string, keep Keep) (File, erro
 	if err != nil {
 		return File{}, err
 	}
+	// A shared link expires with its file, so the Worker's copy of the record follows the change.
+	// Look it up before touching anything: a lookup error must leave the expiry alone.
+	sh, shareErr := l.store.GetShareByFile(ctx, id)
+	shared := shareErr == nil
+	if shared && l.client == nil {
+		return File{}, ErrSharingOff
+	}
+	if shareErr != nil && !errors.Is(shareErr, store.ErrNotFound) {
+		return File{}, shareErr
+	}
 	at := keep.Expiry(now)
-	if err := l.store.SetExpiry(ctx, row.ID, at); err != nil {
-		if errors.Is(err, store.ErrNotFound) {
+	old := row.ExpiresAt
+	if serr := l.store.SetExpiry(ctx, row.ID, at); serr != nil {
+		if errors.Is(serr, store.ErrNotFound) {
 			return File{}, ErrNotFound
 		}
-		return File{}, err
+		return File{}, serr
 	}
 	row.ExpiresAt = at
-	return file(row), nil
+	rec := file(row)
+	if shared {
+		info := l.shareInfo(sh)
+		rec.Share = &info
+		if perr := l.putMeta(ctx, sh.ID, rec, sh.CreatedAt, linkPasswordOf(sh)); perr != nil {
+			// The request may have been cancelled mid-call; the rollback must still happen.
+			rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), metaTimeout)
+			defer cancel()
+			if rerr := l.store.SetExpiry(rollbackCtx, row.ID, old); rerr != nil {
+				slog.Error("restore expiry", "err", rerr)
+			}
+			return File{}, perr
+		}
+	}
+	return rec, nil
 }
 
 // Used is the sum of every record's size: space is not free until a file is swept.
@@ -414,6 +469,14 @@ func (l *Library) Sweep(ctx context.Context) (int, error) {
 			firstErr = errors.Join(firstErr, fmt.Errorf("remove %s: %w", id, err))
 		}
 		removed++
+		// A shared link stops with its file. If the Worker cannot be reached now, the share row
+		// stays and sweepShares retries; the Worker also refuses the link past its own expiry.
+		if err := l.removeShareForFile(ctx, id); err != nil && !errors.Is(err, store.ErrNotFound) {
+			firstErr = errors.Join(firstErr, err)
+		}
+	}
+	if err := l.sweepShares(ctx); err != nil {
+		firstErr = errors.Join(firstErr, err)
 	}
 	return removed, firstErr
 }

@@ -12,6 +12,7 @@ var pinned = []string{
 	"ab0bfc45de260c1c32d187e3d1a6aa85f027dd6245c921acd1313572652109e1",
 	"938036c1510b4fbeaced0adc6840b42a0e0fcd09d5c2d3f43479f2fdf38fa10b",
 	"45695f397570d5dfc3e1ddeb8cb6b926c90e7d0aa1de81c2b459a07545484a03",
+	"b2ce09a726d035ac99586cc85b83b6ef4e1178f27416bd6f2a31ecff481508cd",
 }
 
 func TestMigrationsAreAppendOnly(t *testing.T) {

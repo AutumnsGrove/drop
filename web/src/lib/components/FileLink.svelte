@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Link } from '@lucide/svelte';
   import { resolve } from '$app/paths';
   import type { FileRecord } from '../api';
   import { bytes, expiry, kind } from '../format';
@@ -18,6 +19,9 @@
     <span class="size">{bytes(file.size)}</span>
     <span class={['left', { soon: left.soon }]}>{left.text}</span>
   </span>
+  {#if file.share}
+    <span class="shared"><Link size={13} strokeWidth={1.7} aria-hidden="true" />Shared</span>
+  {/if}
 </a>
 
 <style>
@@ -64,6 +68,18 @@
 
   .left.soon {
     color: var(--warn);
+  }
+
+  .shared {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    padding: 5px 10px;
+    border-radius: var(--pill);
+    background: var(--wash);
+    color: #9bd0f6;
+    font-size: 11.5px;
   }
 
   @media (min-width: 900px) {

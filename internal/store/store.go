@@ -23,6 +23,9 @@ var ErrNotFound = errors.New("not found")
 // ErrCap means adding the row would take the total past the byte cap.
 var ErrCap = errors.New("cap reached")
 
+// ErrExists means a row with that key is already there.
+var ErrExists = errors.New("already exists")
+
 // Store owns the database.
 type Store struct {
 	w *sql.DB // the one writer
@@ -49,6 +52,16 @@ var migrations = []string{
 		expires_at INTEGER
 	) STRICT`,
 	`CREATE INDEX files_expires_at ON files(expires_at) WHERE expires_at IS NOT NULL`,
+	`CREATE TABLE shares (
+		id TEXT PRIMARY KEY CHECK (length(id) = 26),
+		file_id TEXT NOT NULL UNIQUE CHECK (length(file_id) BETWEEN 1 AND 64),
+		created_at INTEGER NOT NULL,
+		password_salt BLOB,
+		password_hash BLOB,
+		password_iterations INTEGER,
+		CHECK ((password_salt IS NULL AND password_hash IS NULL AND password_iterations IS NULL)
+			OR (password_salt IS NOT NULL AND password_hash IS NOT NULL AND password_iterations IS NOT NULL))
+	) STRICT`,
 }
 
 // Open creates the file private to its owner and brings it up to date.

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/AutumnsGrove/parcel/internal/library"
+	"github.com/AutumnsGrove/parcel/internal/share"
 )
 
 // transferIdle is how long an upload or download may sit idle before its deadline kills it. Every
@@ -35,6 +36,7 @@ func registerFiles(mux *http.ServeMux, lib *library.Library) {
 	mux.HandleFunc("DELETE /api/files/{id}", filesDelete(lib))
 	mux.HandleFunc("GET /api/settings", settingsGet(lib))
 	mux.HandleFunc("PATCH /api/settings", settingsPatch(lib))
+	registerShares(mux, lib)
 }
 
 type listResponse struct {
@@ -160,6 +162,7 @@ type settingsResponse struct {
 	TotalBytes   int64        `json:"totalBytes"`
 	UsedBytes    int64        `json:"usedBytes"`
 	Now          int64        `json:"now"`
+	Sharing      bool         `json:"sharing"`
 }
 
 func readSettings(r *http.Request, lib *library.Library) (settingsResponse, error) {
@@ -178,6 +181,7 @@ func readSettings(r *http.Request, lib *library.Library) (settingsResponse, erro
 		TotalBytes:   limits.Total,
 		UsedBytes:    used,
 		Now:          lib.Now(),
+		Sharing:      lib.Sharing(),
 	}, nil
 }
 
@@ -237,6 +241,14 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code = http.StatusBadRequest, "bad_keep"
 	case errors.Is(err, errBadRequest):
 		status, code = http.StatusBadRequest, "bad_request"
+	case errors.Is(err, library.ErrSharingOff):
+		status, code = http.StatusServiceUnavailable, "not_configured"
+	case errors.Is(err, library.ErrNoShare):
+		status, code = http.StatusNotFound, "not_shared"
+	case errors.Is(err, library.ErrBadPassword):
+		status, code = http.StatusBadRequest, "bad_password"
+	case errors.Is(err, share.ErrWorker):
+		status, code = http.StatusBadGateway, "worker_error"
 	case isTimeout(err):
 		status, code = http.StatusRequestTimeout, "timeout"
 	}

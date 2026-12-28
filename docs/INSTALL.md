@@ -10,6 +10,12 @@ First time, on the box:
 
 The image package on GHCR must be public, because the box and the watcher pull without a login.
 
+Sharing is off until `PARCEL_WORKER_URL` and `PARCEL_WORKER_SECRET` are set in `.env` (both, or
+neither): the Worker's address and the signing secret of the `parcel-share` Worker in `worker/`.
+To stand the Worker up (all through the `cf` CLI): in `worker/` run
+`cf r2 buckets create --name parcel-share`, then `cf deploy --secrets-file <file>` where the 600 file
+holds `SHARED_SECRET=<openssl rand -hex 32>`; put the deployed URL and that same secret in `.env`.
+
 Check it: `curl -s http://127.0.0.1:8904/healthz` and `docker compose exec parcel /parcel doctor`.
 
 Restore: `docker compose stop`, copy a snapshot over `data/parcel.db`, delete the `-wal` and `-shm`

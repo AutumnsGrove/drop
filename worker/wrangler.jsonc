@@ -1,0 +1,8 @@
+{
+	"name": "parcel-share",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-10-01",
+	"r2_buckets": [{ "binding": "SHARES", "bucket_name": "parcel-share" }],
+	"triggers": { "crons": ["23 3 * * *"] }
+	// SHARED_SECRET is a secret, set with `cf workers secrets update` and never kept in this file.
+}

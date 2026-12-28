@@ -28,3 +28,29 @@ Appended, never edited.
 22. 2026-12-28: search filters the loaded list on the client; with a 35 GB library there is nothing a server-side query would add.
 23. 2026-12-28: the sharing parts of the mockups (the share section, the Shared chip, the password switch and the three link pages) are left out until slice 6d.
 24. 2026-12-28: the end-to-end suite drives the real binary with scratch data and signal directories (`scripts/e2e-server.sh`); the shell worker is blocked in the browser context so an upload can be held open in both Chromium and WebKit, and its rules stay pinned by the conformance tests beside it.
+25. 2026-12-28: a share link is one file, made from that file's screen, served at `<worker>/d/<id>` by a
+    Worker of its own (`parcel-share`) with its own R2 bucket (`parcel-share`). The file goes to R2
+    through the Worker; there is never a plain bucket link, and unlisted-but-not-private is said where
+    the link is made.
+26. 2026-12-28: link passwords are PBKDF2-SHA256 (600,000 iterations, 16-byte salt) hashed by the
+    server and checked by the Worker with WebCrypto; plaintext is never stored, sent back or logged,
+    and the password is off by default (D6). `worker/test/password.json` is read by both test suites.
+27. 2026-12-28: the link record carries the file's expiry, so the Worker refuses an expired link even
+    when the box is down. Stopping a share, changing a shared file's keep and deleting a shared file
+    ask the Worker first and answer 502 if it cannot be reached, leaving everything as it was; an
+    expired file's link is removed by the sweep, and a row whose remote removal failed is retried on
+    later sweeps. A nightly Worker cron removes expired records and a day-old half-finished upload.
+28. 2026-12-28: the Worker signs and verifies with the same PS1 scheme and `X-PS-*` headers as
+    Pixelsort, pinned by `worker/test/vectors.json` read by both Go and Worker tests.
+29. 2026-12-28: the sharing mockups show no way to commit a password and a switch with no editor; the
+    screen adds a Save pill beside the password field, and the switch opens the editor when turned on
+    and clears the password when turned off. Copy link falls back to `execCommand` when the async
+    clipboard is missing and says Copied for two seconds.
+30. 2026-12-28: the end-to-end suite runs the real Worker in workerd (`wrangler dev --local`, a dev
+    secret, scratch state) beside the real server on loopback, which is why the password cookie drops
+    `Secure` on plain http only; deployed links are https and keep it. A `worker` CI job runs
+    `tsc --noEmit` and the vitest suite, and the e2e job installs the Worker's dependencies.
+31. 2026-12-28: the Worker keeps `wrangler.jsonc` for vitest and local workerd, and `cloudflare.config.ts`
+    for `cf deploy` (from `cf migrate`). Every Cloudflare step for this slice (the R2 bucket, the
+    deploy, the signing secret, the cron trigger) went through the `cf` CLI. The server-side URL and
+    secret are kept out of the repo and the image until the box deploy.
